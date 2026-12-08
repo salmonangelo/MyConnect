@@ -1,0 +1,83 @@
+from functools import lru_cache
+
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_JWT_DEFAULT = "dev-only-jwt-secret-key-change-in-production-32chars"
+_DEV_ENC_DEFAULT = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_ENV: str = "development"
+    APP_NAME: str = "MY CONNECT"
+    PUBLIC_BASE_URL: str = "http://localhost:8000"
+    FRONTEND_URL: str = "http://localhost:3000"
+    CORS_ORIGINS: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3010,http://127.0.0.1:3010"
+    )
+    TRUSTED_PROXY_IPS: str = "127.0.0.1,::1"
+
+    JWT_SECRET_KEY: str = _DEV_JWT_DEFAULT
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_EXPIRE_MINUTES: int = 15
+    JWT_REFRESH_EXPIRE_DAYS: int = 7
+
+    # Base64url 32-byte key for AES-256-GCM credential encryption
+    TELEPHONY_ENCRYPTION_KEY: str = _DEV_ENC_DEFAULT
+
+    DATABASE_URL: str = "mysql+asyncmy://myconnect:myconnect_pass@localhost:3307/myconnect"
+    SYNC_DATABASE_URL: str = "mysql+pymysql://myconnect:myconnect_pass@localhost:3307/myconnect"
+    TEST_DATABASE_URL: str = "mysql+asyncmy://myconnect:myconnect_pass@localhost:3307/myconnect_test"
+
+    REDIS_URL: str = "redis://localhost:6379/0"
+    CELERY_BROKER_URL: str = "redis://localhost:6379/1"
+    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/2"
+
+    S3_ENDPOINT_URL: str = "http://localhost:9000"
+    S3_ACCESS_KEY: str = "myconnect_minio"
+    S3_SECRET_KEY: str = "myconnect_minio_secret"
+    S3_BUCKET_RECORDINGS: str = "myconnect-recordings"
+    S3_REGION: str = "ap-south-1"
+    LOCAL_STORAGE_FALLBACK_DIR: str = "./local_recordings"
+
+    TELEPHONY_PROVIDER: str = "simulator"
+    ALLOW_SIMULATED_TELEPHONY: bool = True
+    EXOTEL_ALLOWED_IPS: str = ""
+    RATE_LIMIT_LOGIN_PER_MIN: int = 30
+
+    @field_validator("CORS_ORIGINS")
+    @classmethod
+    def _clean_cors(cls, v: str) -> str:
+        return ",".join(part.strip() for part in v.split(",") if part.strip())
+
+    @model_validator(mode="after")
+    def _validate_prod_secrets(self) -> "Settings":
+        if self.APP_ENV not in ("development", "test"):
+            if self.JWT_SECRET_KEY == _DEV_JWT_DEFAULT or len(self.JWT_SECRET_KEY) < 32:
+                raise ValueError("Production requires a strong non-default JWT_SECRET_KEY (>=32 chars)")
+            if self.TELEPHONY_ENCRYPTION_KEY == _DEV_ENC_DEFAULT:
+                raise ValueError("Production requires a unique TELEPHONY_ENCRYPTION_KEY")
+        return self
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def exotel_allowed_ip_list(self) -> list[str]:
+        return [ip.strip() for ip in self.EXOTEL_ALLOWED_IPS.split(",") if ip.strip()]
+
+    @property
+    def trusted_proxy_ip_list(self) -> list[str]:
+        return [ip.strip() for ip in self.TRUSTED_PROXY_IPS.split(",") if ip.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
