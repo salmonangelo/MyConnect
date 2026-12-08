@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MY CONNECT — Offline</title>
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; }
+      .card { max-width: 420px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 28px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { font-size: 14px; color: #475569; line-height: 1.5; margin: 0 0 16px; }
+      button { background: #1d4ed8; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Connection Unavailable</h1>
+      <p>MY CONNECT requires an active network connection to load live CRM leads, place calls, and sync dispositions. Sensitive CRM records are intentionally not cached offline.</p>
+      <button onclick="window.location.reload()">Retry Connection</button>
+    </div>
+  </body>
+</html>

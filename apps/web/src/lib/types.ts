@@ -1,0 +1,290 @@
+export type RoleName = "super_admin" | "branch_admin" | "team_leader" | "employee";
+
+export interface UserProfile {
+  id: string;
+  organization_id: string;
+  organization_name: string;
+  organization_slug: string;
+  branch_id: string | NoneOrStr;
+  branch_name: string | null;
+  role: RoleName;
+  permissions: string[];
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  recording_access_authorized: boolean;
+  extension: string | null;
+  phone_e164: string | null;
+  team_ids: string[];
+}
+
+type NoneOrStr = string | null;
+
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  user: UserProfile;
+}
+
+export interface Branch {
+  id: string;
+  organization_id: string;
+  name: string;
+  code: string;
+  city: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Team {
+  id: string;
+  organization_id: string;
+  branch_id: string;
+  leader_user_id: string | null;
+  name: string;
+  is_active: boolean;
+  member_user_ids: string[];
+}
+
+export interface UserSummary {
+  id: string;
+  organization_id: string;
+  branch_id: string | null;
+  branch_name: string | null;
+  role: RoleName;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  recording_access_authorized: boolean;
+  extension: string | null;
+  phone_e164: string | null;
+  availability_status: string | null;
+  team_ids: string[];
+  created_at: string;
+}
+
+export interface TelephonyNumber {
+  id: string;
+  direction: "incoming" | "outgoing";
+  phone_e164: string;
+  exophone_sid: string | null;
+  label: string | null;
+  is_active: boolean;
+}
+
+export interface TelephonyConfig {
+  id: string;
+  organization_id: string;
+  provider_type: "simulator" | "exotel";
+  exotel_region: string;
+  exotel_account_sid: string | null;
+  exotel_api_key_masked: string | null;
+  exotel_api_token_masked: string | null;
+  exotel_subdomain: string | null;
+  webhook_token_masked: string | null;
+  recording_enabled: boolean;
+  recording_channels: string;
+  is_active: boolean;
+  last_health_check_at: string | null;
+  last_health_status: string | null;
+  numbers: TelephonyNumber[];
+}
+
+export interface Lead {
+  id: string;
+  organization_id: string;
+  branch_id: string;
+  branch_name: string | null;
+  team_id: string | null;
+  customer_id: string;
+  customer_name: string;
+  customer_phone_e164: string;
+  customer_email: string | null;
+  customer_company: string | null;
+  customer_city: string | null;
+  assigned_to_user_id: string | null;
+  assigned_to_name: string | null;
+  source: string;
+  status: string;
+  priority: string;
+  notes: string | null;
+  last_contacted_at: string | null;
+  converted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedLeads {
+  items: Lead[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface TimelineItem {
+  id: string;
+  item_type: string;
+  title: string;
+  summary: string;
+  actor_name: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface CustomerDetail {
+  customer: {
+    id: string;
+    full_name: string;
+    phone_e164: string;
+    email: string | null;
+    company: string | null;
+    city: string | null;
+    notes: string | null;
+    created_at: string;
+  };
+  leads: Lead[];
+  timeline: TimelineItem[];
+}
+
+export interface CallDisposition {
+  id: string;
+  disposition: string;
+  notes: string | null;
+  submitted_by_user_id: string;
+  created_at: string;
+}
+
+export interface CallRecord {
+  id: string;
+  organization_id: string;
+  branch_id: string;
+  team_id: string | null;
+  lead_id: string | null;
+  customer_id: string | null;
+  customer_name: string | null;
+  employee_user_id: string | null;
+  employee_name: string | null;
+  direction: "incoming" | "outgoing";
+  provider: string;
+  provider_call_id: string | null;
+  from_e164: string;
+  to_e164: string;
+  caller_id_e164: string;
+  status: string;
+  started_at: string | null;
+  answered_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number;
+  disposition_required: boolean;
+  disposition_status: string;
+  recording_available: boolean;
+  disposition: CallDisposition | null;
+  created_at: string;
+}
+
+export interface CallDetail extends CallRecord {
+  legs: Array<{
+    id: string;
+    leg_type: string;
+    party_e164: string;
+    status: string;
+    duration_seconds: number;
+  }>;
+  events: Array<{
+    id: string;
+    event_type: string;
+    provider: string;
+    created_at: string;
+  }>;
+}
+
+export interface FollowUpItem {
+  id: string;
+  organization_id: string;
+  branch_id: string;
+  lead_id: string;
+  customer_id: string;
+  customer_name: string | null;
+  customer_phone_e164: string | null;
+  assigned_to_user_id: string;
+  assigned_to_name: string | null;
+  title: string;
+  notes: string | null;
+  due_at: string;
+  status: string;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  event_type: string;
+  title: string;
+  body: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  actor_name: string | null;
+  status: string;
+  ip_address: string | null;
+  metadata_json: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AnalyticsSummary {
+  scope_role: RoleName;
+  total_branches: number;
+  total_employees: number;
+  total_leads: number;
+  eligible_leads: number;
+  converted_leads: number;
+  conversion_rate_pct: number;
+  total_calls: number;
+  incoming_calls: number;
+  outgoing_calls: number;
+  answered_calls: number;
+  missed_calls: number;
+  busy_calls: number;
+  failed_calls: number;
+  no_answer_calls: number;
+  total_call_duration_seconds: number;
+  total_followups: number;
+  completed_followups: number;
+  pending_followups: number;
+  overdue_followups: number;
+  followup_completion_rate_pct: number;
+  lead_funnel: Array<{ status: string; count: number }>;
+  branch_comparison: Array<{
+    branch_id: string;
+    branch_name: string;
+    branch_code: string;
+    total_leads: number;
+    converted_leads: number;
+    conversion_rate_pct: number;
+    total_calls: number;
+    connected_calls: number;
+    total_duration_seconds: number;
+  }>;
+  employee_performance: Array<{
+    user_id: string;
+    full_name: string;
+    extension: string | null;
+    branch_name: string | null;
+    assigned_leads: number;
+    converted_leads: number;
+    total_calls: number;
+    connected_calls: number;
+    total_duration_seconds: number;
+    pending_followups: number;
+  }>;
+}
