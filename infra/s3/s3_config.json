@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "myconnect",
+      "credentials": [
+        {
+          "accessKey": "myconnect_minio",
+          "secretKey": "myconnect_minio_secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}
