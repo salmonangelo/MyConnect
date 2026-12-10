@@ -13,7 +13,9 @@ import {
   Headset,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
+  Phone,
   PhoneCall,
   PhoneForwarded,
   ShieldCheck,
@@ -112,25 +114,150 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const visibleNav = NAV_ITEMS.filter(
     (item) => !item.roles || (user && item.roles.includes(user.role))
   );
+  const userInitial = (user?.full_name?.trim().charAt(0) || user?.email?.trim().charAt(0) || "S").toUpperCase();
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50">
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50">
       <PwaSupport />
 
-      <div className="flex min-h-[100dvh]">
-        {/* Desktop Left Rail */}
-        <aside className="hidden w-60 shrink-0 flex-col bg-zinc-950 text-zinc-300 lg:flex">
-          <div className="flex h-16 items-center gap-2.5 border-b border-zinc-800 px-5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-red-600 text-white">
-              <PhoneCall className="h-4 w-4" />
+      {/* Full-Width Top Header */}
+      <header className="theme-navbar relative z-30 flex h-16 shrink-0 items-center justify-between bg-white px-4 lg:px-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="Open navigation menu"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-[var(--surface-subtle)] lg:hidden"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_3px_10px_-2px_rgba(37,99,235,0.35)]">
+                <PhoneCall className="h-4 w-4" />
+              </div>
+              <span className="text-base font-bold tracking-tight text-[var(--foreground)]">
+                {BRAND.appName}
+              </span>
             </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight text-white">{BRAND.appName}</div>
-              <div className="text-[11px] text-zinc-400">{BRAND.orgName}</div>
+            <div className="hidden h-5 w-px bg-[var(--border)] sm:block" />
+            <div className="hidden sm:block">
+              <div className="text-xs font-semibold text-[var(--foreground)]">
+                {user?.organization_name || BRAND.orgName}
+              </div>
+              <div className="text-[11px] text-[var(--muted-foreground)]">
+                {user?.branch_name ? `Studio: ${user.branch_name}` : "Chennai Head Office Scope"}
+              </div>
             </div>
           </div>
+        </div>
 
-          <nav className="flex-1 space-y-1 p-3" aria-label="Primary navigation">
+        <div className="flex items-center gap-3">
+          <Badge
+            variant={wsStatus === "connected" ? "success" : "warning"}
+            className="hidden sm:inline-flex gap-1.5"
+          >
+            <Activity className="h-3 w-3" />
+            {wsStatus === "connected" ? "Live Events" : "Sync Polling"}
+          </Badge>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Notifications"
+              onClick={() => setNotifOpen((v) => !v)}
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-[var(--surface-subtle)]"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="theme-popover absolute right-0 mt-2 w-80 rounded-2xl border p-3.5 z-50">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--foreground)]">Notifications</span>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="text-xs font-medium text-blue-700 hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-64 space-y-2 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[var(--muted-foreground)]">No notifications</p>
+                  ) : (
+                    notifications.slice(0, 10).map((n) => (
+                      <div
+                        key={n.id}
+                        className={cn(
+                          "rounded-xl border p-2.5 text-xs",
+                          n.is_read
+                            ? "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-body)]"
+                            : "border-blue-200 bg-blue-50/80 text-[var(--foreground)]"
+                        )}
+                      >
+                        <div className="font-medium">{n.title}</div>
+                        <div className="mt-0.5 text-[var(--text-body)]">{n.body}</div>
+                        <div className="mt-1 text-[10px] text-[var(--muted-foreground)]">
+                          {formatUtcToLocal(n.created_at)}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {user && (
+            <div
+              title={user.full_name}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-xs font-bold text-white shadow-[0_3px_10px_-2px_rgba(37,99,235,0.35)]"
+            >
+              {userInitial}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Desktop Left Rail - Clean White with Blue Right Border & Glow */}
+        <aside className="theme-sidebar relative z-20 hidden h-full w-64 shrink-0 flex-col overflow-hidden bg-white lg:flex">
+          {user && (
+            <div className="shrink-0 border-b border-[var(--sidebar-divider)] px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-sm font-bold text-white shadow-[0_4px_12px_-2px_rgba(37,99,235,0.32)]">
+                  {userInitial}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-[var(--foreground)]">
+                    {user.full_name}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-[var(--sidebar-muted)]">
+                      {ROLE_LABELS[user.role] || user.role}
+                    </span>
+                    {user.extension && (
+                      <span className="font-mono-telemetry rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-800">
+                        {user.extension}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-3.5" aria-label="Primary navigation">
             {visibleNav.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -139,145 +266,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                    "flex items-center gap-3 rounded-xl px-3.5 py-2 text-[15px] font-medium transition-all",
                     active
-                      ? "bg-red-600 text-white"
-                      : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                      ? "bg-blue-700 text-white shadow-md shadow-blue-700/25"
+                      : "text-slate-600 hover:bg-blue-50 hover:text-slate-900"
                   )}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="h-[18px] w-[18px] shrink-0" />
                   <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {user && (
-            <div className="border-t border-slate-800 p-4 text-xs">
-              <div className="font-medium text-white">{user.full_name}</div>
-              <div className="text-slate-400">{user.email}</div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200">
-                  {ROLE_LABELS[user.role] || user.role}
-                </span>
-                {user.extension && (
-                  <span className="font-mono-telemetry rounded bg-slate-800 px-2 py-0.5 text-[11px] text-blue-300">
-                    {user.extension}
-                  </span>
-                )}
+          <div className="shrink-0 border-t border-[var(--sidebar-divider)] px-4 py-3">
+            <div className="rounded-xl border border-[var(--border)] bg-white p-3 shadow-[0_6px_18px_-6px_rgba(30,64,175,0.16)]">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sidebar-muted)]">
+                Contact Support
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={logout}
-                className="mt-3 w-full justify-start text-slate-300 hover:bg-slate-800 hover:text-white"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </Button>
+              <div className="mt-1.5 flex items-center gap-2 text-xs font-medium text-[var(--foreground)]">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span className="truncate">support@slamfit.example</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[var(--foreground)]">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span className="font-mono-telemetry">+91 44 4000 1000</span>
+              </div>
             </div>
-          )}
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="mt-2 h-8 w-full justify-start rounded-xl px-3 text-sm font-medium text-[var(--sidebar-fg)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--foreground)]"
+            >
+              <LogOut className="h-4 w-4 text-[var(--sidebar-muted)]" />
+              Logout
+            </Button>
+          </div>
         </aside>
 
         {/* Main Column */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top Header */}
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="Open navigation menu"
-                onClick={() => setMobileMenuOpen((v) => !v)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-700 lg:hidden"
-              >
-                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-              </button>
-              <div>
-                <div className="text-sm font-semibold text-zinc-900">
-                  {user?.organization_name || BRAND.orgName}
-                </div>
-                <div className="text-xs text-zinc-500">
-                  {user?.branch_name ? `Studio: ${user.branch_name}` : "Chennai Head Office Scope"}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Badge
-                variant={wsStatus === "connected" ? "success" : "warning"}
-                className="hidden sm:inline-flex gap-1.5"
-              >
-                <Activity className="h-3 w-3" />
-                {wsStatus === "connected" ? "Live Events" : "Sync Polling"}
-              </Badge>
-
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-label="Notifications"
-                  onClick={() => setNotifOpen((v) => !v)}
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                >
-                  <Bell className="h-4 w-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-3 shadow-lg z-50">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-900">Notifications</span>
-                      {unreadCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={markAllRead}
-                          className="text-xs font-medium text-blue-700 hover:underline"
-                        >
-                          Mark all read
-                        </button>
-                      )}
-                    </div>
-                    <div className="max-h-64 space-y-2 overflow-y-auto">
-                      {notifications.length === 0 ? (
-                        <p className="py-4 text-center text-xs text-slate-500">No notifications</p>
-                      ) : (
-                        notifications.slice(0, 10).map((n) => (
-                          <div
-                            key={n.id}
-                            className={cn(
-                              "rounded-md border p-2.5 text-xs",
-                              n.is_read
-                                ? "border-slate-100 bg-slate-50 text-slate-600"
-                                : "border-blue-100 bg-blue-50 text-slate-900"
-                            )}
-                          >
-                            <div className="font-medium">{n.title}</div>
-                            <div className="mt-0.5 text-slate-600">{n.body}</div>
-                            <div className="mt-1 text-[10px] text-slate-400">
-                              {formatUtcToLocal(n.created_at)}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {user && (
-                <Badge variant="info" className="hidden md:inline-flex">
-                  {ROLE_LABELS[user.role] || user.role}
-                </Badge>
-              )}
-            </div>
-          </header>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
           {/* Mobile Drawer Nav */}
           {mobileMenuOpen && (
-            <div className="border-b border-slate-200 bg-slate-900 p-3 text-slate-200 lg:hidden">
+            <div className="shrink-0 max-h-[65dvh] overflow-y-auto border-b border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] p-3 text-[var(--sidebar-fg)] lg:hidden">
               <div className="grid grid-cols-2 gap-1.5">
                 {visibleNav.map((item) => {
                   const Icon = item.icon;
@@ -288,8 +322,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
                       className={cn(
-                        "flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium",
-                        active ? "bg-blue-700 text-white" : "hover:bg-slate-800"
+                        "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium",
+                        active ? "bg-blue-700 text-white" : "hover:bg-blue-100/80"
                       )}
                     >
                       <Icon className="h-4 w-4" />
@@ -302,35 +336,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 variant="ghost"
                 size="sm"
                 onClick={logout}
-                className="mt-2 w-full justify-start text-slate-300 hover:bg-slate-800"
+                className="mt-2 w-full justify-start text-[var(--sidebar-fg)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--foreground)]"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Sign out
+                Logout
               </Button>
             </div>
           )}
 
           {toastMsg && (
-            <div className="mx-4 mt-3 rounded-md border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-medium text-blue-800 lg:mx-6">
+            <div className="mx-4 mt-3 shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-medium text-blue-800 lg:mx-6">
               {toastMsg}
             </div>
           )}
 
           {/* Page Content */}
           <RealtimeContext.Provider value={lastEvent}>
-            <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-24 lg:p-6 lg:pb-8">
-              {children}
+            <main className="min-h-0 flex-1 overflow-y-auto">
+              <div className="flex min-h-full flex-col">
+                <div className="mx-auto w-full max-w-[1440px] flex-1 p-6 pb-24 lg:p-8 lg:pb-10">
+                  {children}
+                </div>
+                <footer className="border-t border-[var(--border-subtle)] bg-white px-4 py-3 text-center text-xs text-[var(--muted-foreground)] pb-20 lg:pb-3">
+                  {BRAND.disclaimerFooter}
+                </footer>
+              </div>
             </main>
           </RealtimeContext.Provider>
-
-          <footer className="border-t border-zinc-200 bg-white px-4 py-3 text-center text-xs text-zinc-500 pb-20 lg:pb-3">
-            {BRAND.disclaimerFooter}
-          </footer>
 
           {/* Mobile Employee Quick Bottom Bar */}
           <nav
             aria-label="Mobile quick navigation"
-            className="fixed bottom-0 left-0 right-0 z-30 flex border-t border-slate-200 bg-white lg:hidden"
+            className="fixed bottom-0 left-0 right-0 z-30 flex border-t border-[var(--border)] bg-white shadow-[0_-4px_14px_-4px_rgba(59,130,246,0.12)] lg:hidden"
           >
             {[
               { href: "/workspace", label: "Dialer", icon: Headset },
@@ -346,7 +383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={cn(
                     "flex flex-1 flex-col items-center justify-center py-2.5 text-[11px] font-medium",
-                    active ? "text-blue-700" : "text-slate-500"
+                    active ? "text-blue-700" : "text-[var(--muted-foreground)]"
                   )}
                 >
                   <Icon className="mb-0.5 h-4 w-4" />

@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: BRAND.colors.obsidian,
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
 };
@@ -41,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-[100dvh] bg-zinc-100 text-zinc-950 antialiased">
+      <body className="min-h-[100dvh] bg-slate-50 text-slate-700 antialiased">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

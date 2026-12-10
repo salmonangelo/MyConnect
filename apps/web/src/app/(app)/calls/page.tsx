@@ -57,13 +57,13 @@ export default function CallsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
             Call History & Inspector
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[var(--muted-foreground)]">
             Telephony call lifecycle, provider events, CRM dispositions, and gated audio playback.
           </p>
         </div>
@@ -87,63 +87,65 @@ export default function CallsPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <CardContent className="overflow-x-auto pt-4">
+          <CardContent className="pt-4">
             {isLoading ? (
-              <div className="h-48 animate-pulse rounded bg-slate-100" />
+              <div className="h-48 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th className="py-2.5 pr-3">Customer / Number</th>
-                    <th className="py-2.5 pr-3">Agent</th>
-                    <th className="py-2.5 pr-3">Direction</th>
-                    <th className="py-2.5 pr-3">State</th>
-                    <th className="py-2.5 pr-3">Disposition</th>
-                    <th className="py-2.5 text-right">Duration</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(data?.items || []).map((c) => (
-                    <tr
-                      key={c.id}
-                      onClick={() => {
-                        setSelectedCallId(c.id);
-                        setAudioUrl(null);
-                        setRecordingError(null);
-                      }}
-                      className="cursor-pointer hover:bg-blue-50/40"
-                    >
-                      <td className="py-2.5 pr-3">
-                        <div className="font-medium text-slate-900">
-                          {c.customer_name || c.to_e164}
-                        </div>
-                        <div className="font-mono-telemetry text-[11px] text-slate-500">
-                          {c.direction === "incoming" ? c.from_e164 : c.to_e164}
-                        </div>
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs text-slate-600">
-                        {c.employee_name || "Unassigned"}
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <Badge variant={statusToBadgeVariant(c.direction)}>{c.direction}</Badge>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <Badge variant={statusToBadgeVariant(c.status)}>{c.status}</Badge>
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs">
-                        {c.disposition ? (
-                          <Badge variant="info">{c.disposition.disposition}</Badge>
-                        ) : (
-                          <span className="text-slate-400">{c.disposition_status}</span>
-                        )}
-                      </td>
-                      <td className="font-mono-telemetry py-2.5 text-right text-xs">
-                        {formatDuration(c.duration_seconds)}
-                      </td>
+              <div className="max-h-[calc(100vh-260px)] overflow-x-auto overflow-y-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 z-10 bg-[var(--card)]">
+                    <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                      <th className="py-2.5 pr-3">Customer / Number</th>
+                      <th className="py-2.5 pr-3">Agent</th>
+                      <th className="py-2.5 pr-3">Direction</th>
+                      <th className="py-2.5 pr-3">State</th>
+                      <th className="py-2.5 pr-3">Disposition</th>
+                      <th className="py-2.5 text-right">Duration</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {(data?.items || []).map((c) => (
+                      <tr
+                        key={c.id}
+                        onClick={() => {
+                          setSelectedCallId(c.id);
+                          setAudioUrl(null);
+                          setRecordingError(null);
+                        }}
+                        className="cursor-pointer hover:bg-[var(--surface-subtle)]"
+                      >
+                        <td className="py-2.5 pr-3">
+                          <div className="font-medium text-[var(--foreground)]">
+                            {c.customer_name || c.to_e164}
+                          </div>
+                          <div className="font-mono-telemetry text-[11px] text-[var(--muted-foreground)]">
+                            {c.direction === "incoming" ? c.from_e164 : c.to_e164}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs text-[var(--text-body)]">
+                          {c.employee_name || "Unassigned"}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <Badge variant={statusToBadgeVariant(c.direction)}>{c.direction}</Badge>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <Badge variant={statusToBadgeVariant(c.status)}>{c.status}</Badge>
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs">
+                          {c.disposition ? (
+                            <Badge variant="info">{c.disposition.disposition}</Badge>
+                          ) : (
+                            <span className="text-[var(--muted-foreground)]">{c.disposition_status}</span>
+                          )}
+                        </td>
+                        <td className="font-mono-telemetry py-2.5 text-right text-xs">
+                          {formatDuration(c.duration_seconds)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -160,33 +162,33 @@ export default function CallsPage() {
           <CardContent className="space-y-4">
             {callDetail ? (
               <>
-                <div className="grid grid-cols-2 gap-2 rounded-md border border-slate-100 bg-slate-50 p-3 text-xs">
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs">
                   <div>
-                    <span className="text-slate-500">Caller ID:</span>
+                    <span className="text-[var(--muted-foreground)]">Caller ID:</span>
                     <div className="font-mono-telemetry font-medium">{callDetail.caller_id_e164}</div>
                   </div>
                   <div>
-                    <span className="text-slate-500">Started:</span>
+                    <span className="text-[var(--muted-foreground)]">Started:</span>
                     <div>{formatUtcToLocal(callDetail.started_at)}</div>
                   </div>
                 </div>
 
                 {/* Recording Access Panel */}
-                <div className="rounded-md border border-slate-200 p-3">
-                  <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-800">
+                <div className="rounded-xl border border-[var(--border)] p-3.5">
+                  <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
                     <span className="flex items-center gap-1.5">
                       <Volume2 className="h-4 w-4 text-blue-700" />
                       Call Recording
                     </span>
-                    {!canPlayRecordings && <Lock className="h-3.5 w-3.5 text-slate-400" />}
+                    {!canPlayRecordings && <Lock className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />}
                   </div>
 
                   {!canPlayRecordings ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[var(--muted-foreground)]">
                       Recording playback is restricted to explicitly authorized administrators.
                     </p>
                   ) : !callDetail.recording_available ? (
-                    <p className="text-xs text-slate-500">No recording artifact available.</p>
+                    <p className="text-xs text-[var(--muted-foreground)]">No recording artifact available.</p>
                   ) : (
                     <div className="space-y-2">
                       <Button
@@ -211,22 +213,22 @@ export default function CallsPage() {
 
                 {/* Legs & Events */}
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase text-slate-500">
+                  <div className="text-xs font-semibold uppercase text-[var(--muted-foreground)]">
                     Provider Events ({callDetail.events.length})
                   </div>
                   {callDetail.events.map((ev) => (
                     <div
                       key={ev.id}
-                      className="flex items-center justify-between rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs"
                     >
                       <span className="font-mono-telemetry">{ev.event_type}</span>
-                      <span className="text-slate-400">{formatUtcToLocal(ev.created_at)}</span>
+                      <span className="text-[var(--muted-foreground)]">{formatUtcToLocal(ev.created_at)}</span>
                     </div>
                   ))}
                 </div>
               </>
             ) : (
-              <p className="py-10 text-center text-xs text-slate-500">
+              <p className="py-10 text-center text-xs text-[var(--muted-foreground)]">
                 Click any call in the history table to view details.
               </p>
             )}

@@ -65,11 +65,11 @@ export default function FollowUpsPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Follow-ups</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">Follow-ups</h1>
+          <p className="text-sm text-[var(--muted-foreground)]">
             Track scheduled callbacks, overdue alerts, and completion SLAs.
           </p>
         </div>
@@ -137,41 +137,43 @@ export default function FollowUpsPage() {
           </CardTitle>
           <CardDescription>Celery Beat scans due reminders every 30 seconds in UTC</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent>
           {isLoading ? (
-            <div className="h-40 animate-pulse rounded bg-slate-100" />
+            <div className="h-40 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
           ) : followups.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-500">No follow-ups in this view.</p>
+            <p className="py-8 text-center text-xs text-[var(--muted-foreground)]">No follow-ups in this view.</p>
           ) : (
-            followups.map((f) => (
-              <div
-                key={f.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-slate-900">{f.title}</span>
-                    <Badge variant={statusToBadgeVariant(f.status)}>{f.status}</Badge>
+            <div className="max-h-[calc(100vh-300px)] space-y-2 overflow-y-auto">
+              {followups.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-[var(--foreground)]">{f.title}</span>
+                      <Badge variant={statusToBadgeVariant(f.status)}>{f.status}</Badge>
+                    </div>
+                    <div className="mt-1 text-xs text-[var(--muted-foreground)]">
+                      {f.customer_name} (<span className="font-mono-telemetry">{f.customer_phone_e164}</span>) •
+                      Due: {formatUtcToLocal(f.due_at)} • Owner: {f.assigned_to_name || "Me"}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500">
-                    {f.customer_name} (<span className="font-mono-telemetry">{f.customer_phone_e164}</span>) •
-                    Due: {formatUtcToLocal(f.due_at)} • Owner: {f.assigned_to_name || "Me"}
-                  </div>
-                </div>
 
-                {f.status !== "Completed" && f.status !== "Cancelled" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => completeMutation.mutate(f.id)}
-                    disabled={completeMutation.isPending}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    Mark Completed
-                  </Button>
-                )}
-              </div>
-            ))
+                  {f.status !== "Completed" && f.status !== "Cancelled" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => completeMutation.mutate(f.id)}
+                      disabled={completeMutation.isPending}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Mark Completed
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </CardContent>
       </Card>

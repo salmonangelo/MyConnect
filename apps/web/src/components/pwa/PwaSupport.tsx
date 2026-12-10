@@ -26,10 +26,23 @@ export function PwaSupport() {
     };
     window.addEventListener("beforeinstallprompt", onInstallPrompt);
 
+    if ("caches" in window) {
+      caches.keys().then((keys) => {
+        keys
+          .filter((k) => k !== "myconnect-shell-v2")
+          .forEach((k) => {
+            caches.delete(k).catch(() => {});
+          });
+      }).catch(() => {});
+    }
+
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // Ignore SW registration failures in unsupported test environments
-      });
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {
+          // Ignore SW registration failures in unsupported test environments
+        });
     }
 
     return () => {

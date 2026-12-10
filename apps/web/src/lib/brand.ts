@@ -6,12 +6,12 @@ export const BRAND = {
   city: "Chennai",
   disclaimerFooter: "Concept case study, not affiliated with SLAM Fitness Studio.",
   colors: {
-    primary: "#dc2626",
-    primaryHover: "#b91c1c",
-    obsidian: "#09090b",
-    charcoal: "#18181b",
-    canvas: "#f4f4f5",
-    border: "#e4e4e7",
+    primary: "#2563eb",
+    primaryHover: "#1d4ed8",
+    obsidian: "#0f1f3d",
+    charcoal: "#475569",
+    canvas: "#fafcff",
+    border: "#dce8fc",
   },
   fonts: {
     display: "Plus Jakarta Sans",

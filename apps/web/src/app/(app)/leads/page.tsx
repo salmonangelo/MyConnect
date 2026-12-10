@@ -176,11 +176,11 @@ export default function LeadsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">CRM Leads</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">CRM Leads</h1>
+          <p className="text-sm text-[var(--muted-foreground)]">
             Centralized customer records with branch-scoped lead ownership.
           </p>
         </div>
@@ -237,7 +237,7 @@ export default function LeadsPage() {
                 accept=".csv,.xlsx"
                 aria-label="Upload CSV or Excel file"
                 onChange={handleFileUpload}
-                className="text-xs text-slate-700 file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-slate-50 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                className="text-xs text-[var(--text-body)] file:mr-3 file:rounded-xl file:border file:border-[var(--border-input)] file:bg-[var(--surface-subtle)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--foreground)]"
               />
               {user?.role === "super_admin" && branches.length > 0 && (
                 <Select
@@ -255,7 +255,7 @@ export default function LeadsPage() {
             </div>
 
             {importPreview && (
-              <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+              <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span>
                     <strong>{importPreview.filename}</strong> ({importPreview.total_rows} rows)
@@ -266,9 +266,9 @@ export default function LeadsPage() {
                     <Badge variant="danger">{importPreview.error_count} errors</Badge>
                   </div>
                 </div>
-                <div className="max-h-48 overflow-auto rounded border border-slate-200 bg-white">
+                <div className="max-h-48 overflow-x-auto overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)]">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500">
+                    <thead className="sticky top-0 z-10 bg-[var(--surface-subtle)] text-[var(--muted-foreground)]">
                       <tr>
                         <th className="p-2">#</th>
                         <th className="p-2">Name</th>
@@ -276,7 +276,7 @@ export default function LeadsPage() {
                         <th className="p-2">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
                       {importPreview.preview_rows.slice(0, 8).map((r) => (
                         <tr key={r.row_number}>
                           <td className="p-2">{r.row_number}</td>
@@ -358,7 +358,7 @@ export default function LeadsPage() {
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 pt-5">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-3 h-4 w-4 text-[var(--muted-foreground)]" />
             <Input
               placeholder="Search name, phone, company..."
               value={search}
@@ -410,15 +410,15 @@ export default function LeadsPage() {
 
       {/* Bulk Assignment Bar */}
       {selectedLeadIds.length > 0 && hasPermission("leads:assign") && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
-          <span className="text-xs font-medium text-blue-900">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-[var(--surface-muted)] p-3.5 shadow-[var(--shadow-card)]">
+          <span className="text-xs font-medium text-[var(--foreground)]">
             {selectedLeadIds.length} lead(s) selected
           </span>
           <div className="flex items-center gap-2">
             <Select
               value={assignUserId}
               onChange={(e) => setAssignUserId(e.target.value)}
-              className="w-56 bg-white"
+              className="w-56 bg-[var(--card)]"
             >
               <option value="">Select assignee...</option>
               {assignableAgents.map((a) => (
@@ -441,81 +441,83 @@ export default function LeadsPage() {
 
       {/* Leads Data Table */}
       <Card>
-        <CardContent className="overflow-x-auto pt-4">
+        <CardContent className="pt-4">
           {isLoading ? (
             <div className="space-y-2 py-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-10 animate-pulse rounded bg-slate-100" />
+                <div key={i} className="h-10 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
               ))}
             </div>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  {hasPermission("leads:assign") && <th className="py-2.5 pr-3 w-8"></th>}
-                  <th className="py-2.5 pr-4">Customer</th>
-                  <th className="py-2.5 pr-4">Phone</th>
-                  <th className="py-2.5 pr-4">Branch</th>
-                  <th className="py-2.5 pr-4">Assignee</th>
-                  <th className="py-2.5 pr-4">Priority</th>
-                  <th className="py-2.5 pr-4">Status</th>
-                  <th className="py-2.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(leadsPage?.items || []).map((lead) => (
-                  <tr key={lead.id} className="hover:bg-slate-50">
-                    {hasPermission("leads:assign") && (
-                      <td className="py-2.5 pr-3">
-                        <input
-                          type="checkbox"
-                          checked={selectedLeadIds.includes(lead.id)}
-                          onChange={() => toggleLead(lead.id)}
-                          aria-label={`Select ${lead.customer_name}`}
-                        />
-                      </td>
-                    )}
-                    <td className="py-2.5 pr-4">
-                      <Link
-                        href={`/customers/${lead.customer_id}`}
-                        className="font-medium text-blue-700 hover:underline"
-                      >
-                        {lead.customer_name}
-                      </Link>
-                      {lead.customer_company && (
-                        <div className="text-xs text-slate-500">{lead.customer_company}</div>
-                      )}
-                    </td>
-                    <td className="font-mono-telemetry py-2.5 pr-4 text-xs">
-                      {lead.customer_phone_e164}
-                    </td>
-                    <td className="py-2.5 pr-4 text-xs text-slate-600">{lead.branch_name || "—"}</td>
-                    <td className="py-2.5 pr-4 text-xs text-slate-600">
-                      {lead.assigned_to_name || "Unassigned"}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <Badge variant={statusToBadgeVariant(lead.priority)}>{lead.priority}</Badge>
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <Badge variant={statusToBadgeVariant(lead.status)}>{lead.status}</Badge>
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <Link
-                        href={`/customers/${lead.customer_id}`}
-                        className="text-xs font-medium text-slate-700 hover:text-blue-700"
-                      >
-                        Timeline
-                      </Link>
-                    </td>
+            <div className="max-h-[calc(100vh-320px)] overflow-x-auto overflow-y-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-[var(--card)]">
+                  <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                    {hasPermission("leads:assign") && <th className="py-2.5 pr-3 w-8"></th>}
+                    <th className="py-2.5 pr-4">Customer</th>
+                    <th className="py-2.5 pr-4">Phone</th>
+                    <th className="py-2.5 pr-4">Branch</th>
+                    <th className="py-2.5 pr-4">Assignee</th>
+                    <th className="py-2.5 pr-4">Priority</th>
+                    <th className="py-2.5 pr-4">Status</th>
+                    <th className="py-2.5 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {(leadsPage?.items || []).map((lead) => (
+                    <tr key={lead.id} className="hover:bg-[var(--surface-subtle)]">
+                      {hasPermission("leads:assign") && (
+                        <td className="py-2.5 pr-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedLeadIds.includes(lead.id)}
+                            onChange={() => toggleLead(lead.id)}
+                            aria-label={`Select ${lead.customer_name}`}
+                          />
+                        </td>
+                      )}
+                      <td className="py-2.5 pr-4">
+                        <Link
+                          href={`/customers/${lead.customer_id}`}
+                          className="font-medium text-blue-700 hover:underline"
+                        >
+                          {lead.customer_name}
+                        </Link>
+                        {lead.customer_company && (
+                          <div className="text-xs text-[var(--muted-foreground)]">{lead.customer_company}</div>
+                        )}
+                      </td>
+                      <td className="font-mono-telemetry py-2.5 pr-4 text-xs">
+                        {lead.customer_phone_e164}
+                      </td>
+                      <td className="py-2.5 pr-4 text-xs text-[var(--text-body)]">{lead.branch_name || "—"}</td>
+                      <td className="py-2.5 pr-4 text-xs text-[var(--text-body)]">
+                        {lead.assigned_to_name || "Unassigned"}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <Badge variant={statusToBadgeVariant(lead.priority)}>{lead.priority}</Badge>
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <Badge variant={statusToBadgeVariant(lead.status)}>{lead.status}</Badge>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <Link
+                          href={`/customers/${lead.customer_id}`}
+                          className="text-xs font-medium text-[var(--text-body)] hover:text-blue-700"
+                        >
+                          Timeline
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {/* Pagination */}
           {leadsPage && leadsPage.total > leadsPage.page_size && (
-            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-body)]">
               <span>
                 Showing page {leadsPage.page} ({leadsPage.total} total leads)
               </span>
