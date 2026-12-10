@@ -3,14 +3,32 @@ import time
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import CHAR, DateTime, String, func
+from sqlalchemy import CHAR, DateTime, String
 from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
 from sqlalchemy.ext.asyncio import AsyncAttrs
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.sql import expression
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+class utc_timestamp_default(expression.FunctionElement):
+    """Dialect-aware CURRENT_TIMESTAMP default matching DATETIME(6) on MySQL/TiDB."""
+
+    inherit_cache = True
+
+
+@compiles(utc_timestamp_default)
+def _compile_utc_timestamp_default(element, compiler, **kw) -> str:
+    return "CURRENT_TIMESTAMP"
+
+
+@compiles(utc_timestamp_default, "mysql")
+def _compile_mysql_utc_timestamp_default(element, compiler, **kw) -> str:
+    return "CURRENT_TIMESTAMP(6)"
 
 
 def new_uuid() -> str:
@@ -44,12 +62,12 @@ class TimestampMixin:
         UTCDateTime,
         nullable=False,
         default=utc_now,
-        server_default=func.now(),
+        server_default=utc_timestamp_default(),
     )
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime,
         nullable=False,
         default=utc_now,
         onupdate=utc_now,
-        server_default=func.now(),
+        server_default=utc_timestamp_default(),
     )
