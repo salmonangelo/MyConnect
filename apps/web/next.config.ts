@@ -1,5 +1,45 @@
 import type { NextConfig } from "next";
 
+function extractOrigin(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return null;
+  }
+}
+
+const apiOrigin = extractOrigin(process.env.NEXT_PUBLIC_API_URL);
+const wsOrigin =
+  extractOrigin(process.env.NEXT_PUBLIC_WS_URL) ??
+  (apiOrigin ? apiOrigin.replace(/^http/, "ws") : null);
+
+const mediaSources = Array.from(
+  new Set([
+    "'self'",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://127.0.0.1:8010",
+    ...(apiOrigin ? [apiOrigin] : []),
+    "blob:",
+  ])
+).join(" ");
+
+const connectSources = Array.from(
+  new Set([
+    "'self'",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://127.0.0.1:8010",
+    "ws://localhost:8000",
+    "ws://127.0.0.1:8000",
+    "ws://127.0.0.1:8010",
+    ...(apiOrigin ? [apiOrigin] : []),
+    ...(wsOrigin ? [wsOrigin] : []),
+  ])
+).join(" ");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   async headers() {
@@ -12,8 +52,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Content-Security-Policy",
-            value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' http://localhost:8000 http://127.0.0.1:8000 http://127.0.0.1:8010 blob:; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 http://127.0.0.1:8010 ws://localhost:8000 ws://127.0.0.1:8000 ws://127.0.0.1:8010;",
+            value: `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src ${mediaSources}; connect-src ${connectSources};`,
           },
         ],
       },
