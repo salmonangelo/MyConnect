@@ -43,16 +43,16 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    from app.core.database import _build_ssl_context, _is_sqlite
+    from app.core.database import _build_ssl_context, _clean_ssl_query_param, _is_sqlite
 
     settings = get_settings()
     url = get_url()
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = url
+    configuration["sqlalchemy.url"] = _clean_ssl_query_param(url)
     connect_args: dict = {}
     if not _is_sqlite(url):
         connect_args["init_command"] = "SET time_zone = '+00:00'"
-        ssl_ctx = _build_ssl_context(settings)
+        ssl_ctx = _build_ssl_context(settings, url)
         if ssl_ctx is not None:
             connect_args["ssl"] = ssl_ctx
     connectable = async_engine_from_config(

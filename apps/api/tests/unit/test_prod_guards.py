@@ -1,7 +1,7 @@
 import pytest
 
 from app.core.config import Settings
-from app.core.database import _build_ssl_context
+from app.core.database import _build_ssl_context, _clean_ssl_query_param
 
 
 def test_production_refuses_default_secrets_and_sqlite():
@@ -25,6 +25,12 @@ def test_production_refuses_default_secrets_and_sqlite():
 
 
 def test_db_ssl_builds_context():
-    s = Settings(DB_SSL=True)
+    s = Settings(_env_file=None, DB_SSL=True)
     ctx = _build_ssl_context(s)
     assert ctx is not None
+
+    s_tidb = Settings(_env_file=None, DB_SSL=False)
+    ctx_tidb = _build_ssl_context(s_tidb, "mysql+asyncmy://u:p@gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/db")
+    assert ctx_tidb is not None
+
+    assert _clean_ssl_query_param("mysql+asyncmy://u:p@h:4000/db?ssl=true") == "mysql+asyncmy://u:p@h:4000/db"
