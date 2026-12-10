@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CHAR, JSON, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import CHAR, JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UTCDateTime, UUIDPrimaryKeyMixin, utc_now
@@ -53,6 +53,16 @@ class Lead(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     source: Mapped[str] = mapped_column(String(64), nullable=False, default="manual")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="New")
     priority: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    goal: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    location_input: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    pincode: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    matched_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    matched_lng: Mapped[float | None] = mapped_column(Float, nullable=True)
+    assignment_status: Mapped[str] = mapped_column(String(32), nullable=False, default="assigned")
+    consent_given: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    first_called_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_contacted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     converted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

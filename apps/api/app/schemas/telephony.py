@@ -114,6 +114,8 @@ class DispositionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     disposition: DispositionValue
+    satisfaction_score: int | None = Field(default=None, ge=1, le=5)
+    summary: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
     follow_up: FollowUpInlineCreate | None = None
 
@@ -129,6 +131,8 @@ class CallLegResponse(BaseModel):
 class CallDispositionResponse(BaseModel):
     id: str
     disposition: str
+    satisfaction_score: int | None = None
+    summary: str | None = None
     notes: str | None = None
     submitted_by_user_id: str
     created_at: datetime

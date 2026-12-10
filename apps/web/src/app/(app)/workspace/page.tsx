@@ -24,12 +24,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Select, Textarea } from "@/components/ui/input";
 
 const DISPOSITIONS = [
-  "Interested",
-  "Not Interested",
-  "Follow-up Required",
-  "Converted",
-  "Invalid Number",
-  "Call Back Later",
+  { value: "Interested", label: "Interested" },
+  { value: "Follow-up Required", label: "Trial booked" },
+  { value: "Call Back Later", label: "Call back" },
+  { value: "Not Interested", label: "Price concern" },
+  { value: "Converted", label: "Joined" },
+  { value: "Invalid Number", label: "Wrong number" },
 ] as const;
 
 export default function CallingWorkspacePage() {
@@ -44,6 +44,8 @@ export default function CallingWorkspacePage() {
 
   // Disposition form state
   const [disposition, setDisposition] = useState<string>("Interested");
+  const [satisfactionScore, setSatisfactionScore] = useState<number>(5);
+  const [dispSummary, setDispSummary] = useState("");
   const [dispNotes, setDispNotes] = useState("");
   const [scheduleFollowUp, setScheduleFollowUp] = useState(true);
   const [followUpTitle, setFollowUpTitle] = useState("Follow-up on proposal");
@@ -162,6 +164,11 @@ export default function CallingWorkspacePage() {
         method: "POST",
         body: JSON.stringify({
           disposition,
+          satisfaction_score:
+            activeCall.status === "completed" && activeCall.duration_seconds > 0
+              ? satisfactionScore
+              : null,
+          summary: dispSummary || dispNotes || null,
           notes: dispNotes || null,
           follow_up: scheduleFollowUp
             ? {
@@ -177,6 +184,7 @@ export default function CallingWorkspacePage() {
       setErrorMsg(null);
       setInfoMsg(`Disposition "${disposition}" saved and CRM timeline updated.`);
       setActiveCall(updated);
+      setDispSummary("");
       setDispNotes("");
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["calls"] });
@@ -192,8 +200,8 @@ export default function CallingWorkspacePage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
-            Employee Calling Workspace
+          <h1 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
+            Fitness Consultant Calling Desk
           </h1>
           <p className="text-xs text-slate-500 sm:text-sm">
             Phone-bridge workflow • Extension{" "}
@@ -212,8 +220,8 @@ export default function CallingWorkspacePage() {
           }
           disabled={simulateIncomingMutation.isPending}
         >
-          <PhoneIncoming className="h-3.5 w-3.5 text-blue-700" />
-          Simulate Incoming Call
+          <PhoneIncoming className="h-3.5 w-3.5 text-red-600" />
+          Test Incoming Call
         </Button>
       </div>
 
@@ -257,12 +265,12 @@ export default function CallingWorkspacePage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {/* Simulator Controls */}
+            {/* Practice Call Controls */}
             {activeCall.provider === "simulator" &&
               ["queued", "ringing", "connected"].includes(activeCall.status) && (
-                <div className="flex flex-wrap gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
-                  <span className="w-full text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                    Simulator Lifecycle Controls
+                <div className="flex flex-wrap gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3">
+                  <span className="w-full text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                    Practice Call Controls
                   </span>
                   {activeCall.status === "ringing" && (
                     <Button
@@ -276,7 +284,7 @@ export default function CallingWorkspacePage() {
                         })
                       }
                     >
-                      Simulate Answered
+                      Mark Answered
                     </Button>
                   )}
                   <Button
@@ -367,20 +375,58 @@ export default function CallingWorkspacePage() {
                       onChange={(e) => setDisposition(e.target.value)}
                     >
                       {DISPOSITIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
+                        <option key={d.value} value={d.value}>
+                          {d.label}
                         </option>
                       ))}
                     </Select>
                   </div>
 
                   <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-zinc-700">
+                      Customer Satisfaction Score (1–5)
+                    </label>
+                    <div className="flex gap-1.5" role="group" aria-label="Satisfaction Score">
+                      {[1, 2, 3, 4, 5].map((score) => (
+                        <button
+                          key={score}
+                          type="button"
+                          onClick={() => setSatisfactionScore(score)}
+                          className={cn(
+                            "h-9 w-9 rounded-md border text-xs font-bold transition",
+                            satisfactionScore === score
+                              ? "border-red-600 bg-red-600 text-white"
+                              : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+                          )}
+                        >
+                          {score}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label htmlFor="disp-summary" className="text-xs font-medium text-zinc-700">
+                      Call Summary
+                    </label>
+                    <Textarea
+                      id="disp-summary"
+                      placeholder="Concise summary of fitness goal, trial preference, or objection..."
+                      value={dispSummary}
+                      onChange={(e) => setDispSummary(e.target.value)}
+                      className="min-h-[40px]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
                     <label htmlFor="disp-notes" className="text-xs font-medium text-slate-700">
-                      Conversation Summary
+                      Additional Notes
                     </label>
                     <Textarea
                       id="disp-notes"
-                      placeholder="Key requirements, objections, or next step..."
+                      placeholder="Optional internal notes..."
                       value={dispNotes}
                       onChange={(e) => setDispNotes(e.target.value)}
                       className="min-h-[40px]"

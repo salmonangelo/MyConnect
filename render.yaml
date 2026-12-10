@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: myconnect-api
+    runtime: docker
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: TELEPHONY_PROVIDER
+        value: simulator
+      - key: ALLOW_SIMULATED_TELEPHONY
+        value: "true"
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: TELEPHONY_ENCRYPTION_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SYNC_DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false

@@ -19,6 +19,7 @@ from app.models.organization import Branch, Organization, Team, TeamMember
 from app.repositories.scope import resolve_branch_id_for_write
 from app.schemas.organization import (
     BranchCreate,
+    BranchLoadCapUpdate,
     BranchResponse,
     BranchUpdate,
     ExtensionUpdate,
@@ -27,6 +28,7 @@ from app.schemas.organization import (
     TeamResponse,
     TeamUpdate,
     UserCreate,
+    UserLoadCapUpdate,
     UserSummaryResponse,
     UserUpdate,
 )
@@ -64,6 +66,11 @@ async def list_branches(db: AsyncSession, actor: ActorContext) -> list[BranchRes
             name=b.name,
             code=b.code,
             city=b.city,
+            latitude=b.latitude,
+            longitude=b.longitude,
+            service_radius_km=b.service_radius_km,
+            is_default_queue=b.is_default_queue,
+            default_caller_load_cap=b.default_caller_load_cap,
             is_active=b.is_active,
             created_at=b.created_at,
         )
@@ -80,6 +87,11 @@ async def create_branch(db: AsyncSession, actor: ActorContext, payload: BranchCr
         name=payload.name.strip(),
         code=payload.code.strip().upper(),
         city=payload.city.strip() if payload.city else None,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        service_radius_km=payload.service_radius_km,
+        is_default_queue=payload.is_default_queue,
+        default_caller_load_cap=payload.default_caller_load_cap,
         is_active=True,
     )
     db.add(branch)
@@ -107,6 +119,61 @@ async def create_branch(db: AsyncSession, actor: ActorContext, payload: BranchCr
         name=branch.name,
         code=branch.code,
         city=branch.city,
+        latitude=branch.latitude,
+        longitude=branch.longitude,
+        service_radius_km=branch.service_radius_km,
+        is_default_queue=branch.is_default_queue,
+        default_caller_load_cap=branch.default_caller_load_cap,
+        is_active=branch.is_active,
+        created_at=branch.created_at,
+    )
+
+
+async def update_branch_load_cap(
+    db: AsyncSession, actor: ActorContext, branch_id: str, payload: BranchLoadCapUpdate
+) -> BranchResponse:
+    if actor.role not in (ROLE_SUPER_ADMIN, ROLE_BRANCH_ADMIN):
+        raise ForbiddenError("Insufficient privileges to update studio load cap")
+    if actor.role == ROLE_BRANCH_ADMIN and actor.branch_id != branch_id:
+        raise ForbiddenError("Cannot update load cap for another studio")
+
+    branch = (
+        await db.execute(
+            select(Branch).where(Branch.id == branch_id, Branch.organization_id == actor.organization_id)
+        )
+    ).scalar_one_or_none()
+    if not branch:
+        raise NotFoundError("Branch not found")
+
+    old_cap = branch.default_caller_load_cap
+    branch.default_caller_load_cap = payload.default_caller_load_cap
+    await write_audit_log(
+        db,
+        organization_id=actor.organization_id,
+        branch_id=branch.id,
+        actor_user_id=actor.user_id,
+        action="branch.load_cap_updated",
+        resource_type="branch",
+        resource_id=branch.id,
+        ip_address=actor.ip_address,
+        metadata={"old_cap": old_cap, "new_cap": payload.default_caller_load_cap, "reason": payload.reason},
+    )
+    if payload.default_caller_load_cap > old_cap:
+        from app.services.routing_service import drain_queued_leads_for_branch
+
+        await drain_queued_leads_for_branch(db, actor.organization_id, branch.id)
+    await db.commit()
+    return BranchResponse(
+        id=branch.id,
+        organization_id=branch.organization_id,
+        name=branch.name,
+        code=branch.code,
+        city=branch.city,
+        latitude=branch.latitude,
+        longitude=branch.longitude,
+        service_radius_km=branch.service_radius_km,
+        is_default_queue=branch.is_default_queue,
+        default_caller_load_cap=branch.default_caller_load_cap,
         is_active=branch.is_active,
         created_at=branch.created_at,
     )
@@ -150,6 +217,61 @@ async def update_branch(
         name=branch.name,
         code=branch.code,
         city=branch.city,
+        latitude=branch.latitude,
+        longitude=branch.longitude,
+        service_radius_km=branch.service_radius_km,
+        is_default_queue=branch.is_default_queue,
+        default_caller_load_cap=branch.default_caller_load_cap,
+        is_active=branch.is_active,
+        created_at=branch.created_at,
+    )
+
+
+async def update_branch_load_cap(
+    db: AsyncSession, actor: ActorContext, branch_id: str, payload: BranchLoadCapUpdate
+) -> BranchResponse:
+    if actor.role not in (ROLE_SUPER_ADMIN, ROLE_BRANCH_ADMIN):
+        raise ForbiddenError("Insufficient privileges to update studio load cap")
+    if actor.role == ROLE_BRANCH_ADMIN and actor.branch_id != branch_id:
+        raise ForbiddenError("Cannot update load cap for another studio")
+
+    branch = (
+        await db.execute(
+            select(Branch).where(Branch.id == branch_id, Branch.organization_id == actor.organization_id)
+        )
+    ).scalar_one_or_none()
+    if not branch:
+        raise NotFoundError("Branch not found")
+
+    old_cap = branch.default_caller_load_cap
+    branch.default_caller_load_cap = payload.default_caller_load_cap
+    await write_audit_log(
+        db,
+        organization_id=actor.organization_id,
+        branch_id=branch.id,
+        actor_user_id=actor.user_id,
+        action="branch.load_cap_updated",
+        resource_type="branch",
+        resource_id=branch.id,
+        ip_address=actor.ip_address,
+        metadata={"old_cap": old_cap, "new_cap": payload.default_caller_load_cap, "reason": payload.reason},
+    )
+    if payload.default_caller_load_cap > old_cap:
+        from app.services.routing_service import drain_queued_leads_for_branch
+
+        await drain_queued_leads_for_branch(db, actor.organization_id, branch.id)
+    await db.commit()
+    return BranchResponse(
+        id=branch.id,
+        organization_id=branch.organization_id,
+        name=branch.name,
+        code=branch.code,
+        city=branch.city,
+        latitude=branch.latitude,
+        longitude=branch.longitude,
+        service_radius_km=branch.service_radius_km,
+        is_default_queue=branch.is_default_queue,
+        default_caller_load_cap=branch.default_caller_load_cap,
         is_active=branch.is_active,
         created_at=branch.created_at,
     )
@@ -371,9 +493,70 @@ async def _serialize_user(db: AsyncSession, user: User, role_name: str) -> UserS
         extension=emp.extension if emp else None,
         phone_e164=emp.phone_e164 if emp else None,
         availability_status=emp.availability_status if emp else None,
+        is_on_leave=emp.is_on_leave if emp else False,
+        max_load_cap=emp.max_load_cap if emp else None,
         team_ids=team_ids,
         created_at=user.created_at,
     )
+
+
+async def update_user_load_cap(
+    db: AsyncSession, actor: ActorContext, user_id: str, payload: UserLoadCapUpdate
+) -> UserSummaryResponse:
+    if actor.role not in (ROLE_SUPER_ADMIN, ROLE_BRANCH_ADMIN):
+        raise ForbiddenError("Insufficient privileges to update caller load cap or leave")
+
+    row = (
+        await db.execute(
+            select(User, Role.name)
+            .join(Role, User.role_id == Role.id)
+            .where(User.id == user_id, User.organization_id == actor.organization_id)
+        )
+    ).first()
+    if not row:
+        raise NotFoundError("User not found")
+    user, role_name = row
+    if actor.role == ROLE_BRANCH_ADMIN and user.branch_id != actor.branch_id:
+        raise ForbiddenError("Cannot modify caller in another studio")
+
+    emp = (
+        await db.execute(select(EmployeeProfile).where(EmployeeProfile.user_id == user.id))
+    ).scalar_one_or_none()
+    if not emp:
+        raise ValidationDomainError("User does not have a caller profile")
+
+    old_cap = emp.max_load_cap
+    old_leave = emp.is_on_leave
+    if "max_load_cap" in payload.model_fields_set:
+        emp.max_load_cap = payload.max_load_cap
+    if payload.is_on_leave is not None:
+        emp.is_on_leave = payload.is_on_leave
+
+    await write_audit_log(
+        db,
+        organization_id=actor.organization_id,
+        branch_id=user.branch_id,
+        actor_user_id=actor.user_id,
+        action="user.load_cap_updated",
+        resource_type="user",
+        resource_id=user.id,
+        ip_address=actor.ip_address,
+        metadata={
+            "old_cap": old_cap,
+            "new_cap": emp.max_load_cap,
+            "old_leave": old_leave,
+            "new_leave": emp.is_on_leave,
+            "reason": payload.reason,
+        },
+    )
+    if user.branch_id and (not emp.is_on_leave) and (
+        (old_leave and not emp.is_on_leave) or (emp.max_load_cap is not None and (old_cap is None or emp.max_load_cap > old_cap))
+    ):
+        from app.services.routing_service import drain_queued_leads_for_branch
+
+        await drain_queued_leads_for_branch(db, actor.organization_id, user.branch_id)
+    await db.commit()
+    return await _serialize_user(db, user, role_name)
 
 
 async def list_users(

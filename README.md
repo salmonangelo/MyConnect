@@ -21,42 +21,38 @@ my-connect/
 └── DESIGN.md
 ```
 
-## Quick Start (Local Development)
+## Quick Start (Zero-Docker Local Development)
 
-### 1. Start Infrastructure (MySQL 8, Redis 7, S3 Storage)
-```bash
-cp .env.example .env
-docker compose up -d mysql redis s3
+No Docker is required for local development. By default, `.env` uses local SQLite (`myconnect_local.db`), in-memory WebSocket ticket/event fallback, and `./local_recordings`, and auto-seeds all demo accounts and 108 leads on startup.
+
+```powershell
+# One-command start on Windows (Backend :8010 + Frontend :3010)
+.\start-local.ps1
 ```
+Open `http://127.0.0.1:3010/login` and click any demo account card (password: `DemoPass@123!`).
 
-### 2. Run Migrations, Seed Demo Data, and Start FastAPI + Celery
-```bash
+### Manual Two-Terminal Start (No Docker)
+```powershell
+# Terminal 1 — FastAPI Backend
 cd apps/api
-python -m venv .venv
-# Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
-pip install -e ".[dev]"
-alembic upgrade head
-python -m app.db.seed
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-Optional Celery worker & beat (in separate terminals):
-```bash
-celery -A app.workers.celery_app:celery_app worker --loglevel=info
-celery -A app.workers.celery_app:celery_app beat --loglevel=info
-```
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8010 --reload
 
-### 3. Start Next.js Web & PWA Frontend
-```bash
+# Terminal 2 — Next.js Frontend
 cd apps/web
-npm install --legacy-peer-deps
-npm run dev
+npx next dev -p 3010 -H 127.0.0.1
 ```
-Open `http://localhost:3000`.
 
-### Full Docker Compose Run
-```bash
-docker compose up --build
-```
+## Cloud Deployment (Vercel + Render / Railway with Docker)
+
+- **Frontend (Vercel)**:
+  - Set Root Directory to `apps/web` (`apps/web/vercel.json` is preconfigured).
+  - Set env vars:
+    - `NEXT_PUBLIC_API_URL=https://<your-backend-domain>/api/v1`
+    - `NEXT_PUBLIC_WS_URL=wss://<your-backend-domain>/api/v1/ws/events`
+- **Backend (Render or Railway using Docker)**:
+  - **Render**: Use root `render.yaml` (Docker runtime pointing to `apps/api/Dockerfile`, health check `/api/v1/health`).
+  - **Railway**: Point service root to `apps/api` (`apps/api/railway.toml` + `apps/api/Dockerfile`, auto-binds `$PORT`).
+  - Set production env vars: `APP_ENV=production`, `DATABASE_URL` (`mysql+asyncmy://...`), `SYNC_DATABASE_URL` (`mysql+pymysql://...`), `REDIS_URL`, `JWT_SECRET_KEY` (32+ chars), `TELEPHONY_ENCRYPTION_KEY`, `CORS_ORIGINS=https://<your-vercel-app>.vercel.app`, `FRONTEND_URL`, `PUBLIC_BASE_URL`.
 
 ## Synthetic Demo Accounts
 All seeded accounts belong to organization slug `apex-enterprise` and use password `DemoPass@123!`:

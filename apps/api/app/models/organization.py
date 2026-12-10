@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CHAR, JSON, Boolean, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import CHAR, JSON, Boolean, Float, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UTCDateTime, UUIDPrimaryKeyMixin, utc_now
@@ -31,6 +31,11 @@ class Branch(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     code: Mapped[str] = mapped_column(String(32), nullable=False)
     city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    service_radius_km: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    is_default_queue: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    default_caller_load_cap: Mapped[int] = mapped_column(Integer, nullable=False, default=25)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     organization: Mapped["Organization"] = relationship(back_populates="branches", lazy="raise")

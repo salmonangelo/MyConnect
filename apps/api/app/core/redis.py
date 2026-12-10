@@ -10,7 +10,12 @@ def get_async_redis() -> AsyncRedis:
     global _async_redis
     if _async_redis is None:
         settings = get_settings()
-        _async_redis = AsyncRedis.from_url(settings.REDIS_URL, decode_responses=True)
+        _async_redis = AsyncRedis.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=0.25,
+            socket_timeout=0.5,
+        )
     return _async_redis
 
 

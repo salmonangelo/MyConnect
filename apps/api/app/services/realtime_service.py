@@ -17,6 +17,40 @@ from app.core.redis import get_async_redis, get_sync_redis
 from app.models.base import new_uuid, utc_now
 
 logger = get_logger(__name__)
+_IN_MEMORY_WS_TICKETS: dict[str, tuple[str, float]] = {}
+
+
+async def store_ws_ticket(ticket: str, payload: str, ttl_seconds: int = 30) -> None:
+    try:
+        redis = get_async_redis()
+        await redis.setex(f"ws_ticket:{ticket}", ttl_seconds, payload)
+        return
+    except Exception:
+        pass
+    import time
+
+    now = time.monotonic()
+    for k, (_, exp) in list(_IN_MEMORY_WS_TICKETS.items()):
+        if exp <= now:
+            _IN_MEMORY_WS_TICKETS.pop(k, None)
+    _IN_MEMORY_WS_TICKETS[ticket] = (payload, now + ttl_seconds)
+
+
+async def consume_ws_ticket(ticket: str) -> str | None:
+    try:
+        redis = get_async_redis()
+        raw = await redis.getdel(f"ws_ticket:{ticket}")
+        if raw:
+            return raw
+    except Exception:
+        pass
+    import time
+
+    item = _IN_MEMORY_WS_TICKETS.pop(ticket, None)
+    if not item:
+        return None
+    payload, exp = item
+    return payload if exp > time.monotonic() else None
 
 
 def _channel_prefix() -> str:
@@ -222,8 +256,11 @@ class ScopedWebSocketManager:
             except asyncio.CancelledError:
                 break
             except Exception as exc:
+                if get_settings().APP_ENV == "development":
+                    logger.info("ws_pubsub_using_in_memory_fallback", reason=str(exc))
+                    break
                 logger.warning("ws_pubsub_reconnecting", error=str(exc))
-                await asyncio.sleep(2.0)
+                await asyncio.sleep(5.0)
 
 
 ws_manager = ScopedWebSocketManager()

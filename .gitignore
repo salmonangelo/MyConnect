@@ -30,5 +30,8 @@ test-results/
 
 # Local Storage / Temp
 local_recordings/
+*.db
+*.db-journal
+*.db-wal
 .DS_Store
 Thumbs.db

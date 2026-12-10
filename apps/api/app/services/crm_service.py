@@ -57,6 +57,14 @@ async def _serialize_lead(db: AsyncSession, lead: Lead, customer: Customer) -> L
         source=lead.source,
         status=lead.status,
         priority=lead.priority,
+        age=lead.age,
+        goal=lead.goal,
+        location_input=lead.location_input,
+        pincode=lead.pincode,
+        assignment_status=lead.assignment_status,
+        consent_given=lead.consent_given,
+        consent_at=lead.consent_at,
+        first_called_at=lead.first_called_at,
         notes=lead.notes,
         last_contacted_at=lead.last_contacted_at,
         converted_at=lead.converted_at,
@@ -249,7 +257,7 @@ async def update_lead(
     if payload.status is not None and payload.status != lead.status:
         old_status = lead.status
         lead.status = payload.status
-        if payload.status == "Converted":
+        if payload.status in ("Converted", "Joined"):
             lead.converted_at = utc_now()
         db.add(
             LeadActivity(
@@ -262,6 +270,10 @@ async def update_lead(
                 summary=f"Status updated from {old_status} to {payload.status}",
             )
         )
+        if payload.status in ("Converted", "Joined", "Not Interested", "Not interested", "Lost"):
+            from app.services.routing_service import drain_queued_leads_for_branch
+
+            await drain_queued_leads_for_branch(db, actor.organization_id, lead.branch_id)
 
     if payload.priority is not None:
         lead.priority = payload.priority
@@ -315,13 +327,19 @@ async def assign_leads(
     assigned_events: list[tuple[str, str, str | None, str]] = []
     for lead_id in payload.lead_ids:
         lead, customer = await get_lead_in_scope(db, actor, lead_id)
+        if lead.assigned_to_user_id and lead.assigned_to_user_id != payload.assigned_to_user_id:
+            if not (payload.reason and payload.reason.strip()):
+                raise ValidationDomainError("A reason is required when overriding an already-assigned lead")
         target_user, team_id = await _resolve_assignee(
             db, actor, payload.assigned_to_user_id, lead.branch_id
         )
+        was_override = lead.assigned_to_user_id is not None
         lead.assigned_to_user_id = target_user.id
         lead.team_id = team_id
+        lead.assignment_status = "assigned"
         if lead.status == "New":
             lead.status = "Assigned"
+        reason_text = f" (Reason: {payload.reason.strip()})" if payload.reason and payload.reason.strip() else ""
         db.add(
             LeadActivity(
                 organization_id=actor.organization_id,
@@ -329,9 +347,9 @@ async def assign_leads(
                 lead_id=lead.id,
                 customer_id=customer.id,
                 actor_user_id=actor.user_id,
-                activity_type="lead_assigned",
-                summary=f"Assigned to {target_user.full_name}",
-                metadata_json={"assigned_to_user_id": target_user.id},
+                activity_type="lead_override_assigned" if was_override else "lead_assigned",
+                summary=f"{'Override reassigned' if was_override else 'Assigned'} to {target_user.full_name}{reason_text}",
+                metadata_json={"assigned_to_user_id": target_user.id, "reason": payload.reason},
             )
         )
         assigned_events.append((lead.id, lead.branch_id, team_id, target_user.id))
@@ -346,7 +364,11 @@ async def assign_leads(
         resource_type="lead",
         resource_id=payload.lead_ids[0],
         ip_address=actor.ip_address,
-        metadata={"count": len(payload.lead_ids), "assigned_to_user_id": payload.assigned_to_user_id},
+        metadata={
+            "count": len(payload.lead_ids),
+            "assigned_to_user_id": payload.assigned_to_user_id,
+            "reason": payload.reason,
+        },
     )
     await db.commit()
 

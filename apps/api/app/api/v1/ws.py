@@ -5,8 +5,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, WebSocketE
 
 from app.api.deps import build_actor_context
 from app.core.database import AsyncSessionLocal
-from app.core.redis import get_async_redis
-from app.services.realtime_service import ws_manager
+from app.services.realtime_service import consume_ws_ticket, ws_manager
 
 router = APIRouter(tags=["websocket"])
 
@@ -19,11 +18,7 @@ async def websocket_events(
     if not ticket:
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Missing ws ticket")
 
-    try:
-        redis = get_async_redis()
-        raw = await redis.getdel(f"ws_ticket:{ticket}")
-    except Exception:
-        raw = None
+    raw = await consume_ws_ticket(ticket)
 
     if not raw:
         raise WebSocketException(

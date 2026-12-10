@@ -18,6 +18,11 @@ class BranchCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     code: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
     city: str | None = Field(default=None, max_length=100)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    service_radius_km: int = Field(default=50, ge=1, le=2000)
+    is_default_queue: bool = False
+    default_caller_load_cap: int = Field(default=25, ge=1, le=500)
 
 
 class BranchUpdate(BaseModel):
@@ -25,7 +30,19 @@ class BranchUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=2, max_length=120)
     city: str | None = Field(default=None, max_length=100)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    service_radius_km: int | None = Field(default=None, ge=1, le=2000)
+    is_default_queue: bool | None = None
+    default_caller_load_cap: int | None = Field(default=None, ge=1, le=500)
     is_active: bool | None = None
+
+
+class BranchLoadCapUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    default_caller_load_cap: int = Field(ge=1, le=500)
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class BranchResponse(BaseModel):
@@ -34,6 +51,11 @@ class BranchResponse(BaseModel):
     name: str
     code: str
     city: str | None
+    latitude: float | None = None
+    longitude: float | None = None
+    service_radius_km: int = 50
+    is_default_queue: bool = False
+    default_caller_load_cap: int = 25
     is_active: bool
     created_at: datetime
 
@@ -94,6 +116,16 @@ class UserUpdate(BaseModel):
     extension: str | None = Field(default=None, min_length=2, max_length=16)
     phone: str | None = Field(default=None, max_length=32)
     availability_status: str | None = None
+    is_on_leave: bool | None = None
+    max_load_cap: int | None = Field(default=None, ge=1, le=500)
+
+
+class UserLoadCapUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_load_cap: int | None = Field(default=None, ge=1, le=500)
+    is_on_leave: bool | None = None
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class ExtensionUpdate(BaseModel):
@@ -116,5 +148,7 @@ class UserSummaryResponse(BaseModel):
     extension: str | None = None
     phone_e164: str | None = None
     availability_status: str | None = None
+    is_on_leave: bool = False
+    max_load_cap: int | None = None
     team_ids: list[str] = []
     created_at: datetime

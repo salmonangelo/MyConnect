@@ -34,8 +34,8 @@ function renderWithQuery(ui: React.ReactElement) {
 describe("Login & Follow-up forms", () => {
   it("submits login form with Zod validation", async () => {
     const { getByLabelText, getByRole } = renderWithQuery(<LoginPage />);
-    fireEvent.change(getByLabelText(/Corporate Email/i), {
-      target: { value: "emp1.blr@myconnect.demo" },
+    fireEvent.change(getByLabelText(/Studio Email/i), {
+      target: { value: "aravind.klp@slamfit.example" },
     });
     fireEvent.change(getByLabelText(/Password/i), {
       target: { value: "DemoPass@123!" },

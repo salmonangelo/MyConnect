@@ -211,6 +211,9 @@ async def complete_followup(
             summary=f"Follow-up completed: {fu.title}",
         )
     )
+    from app.services.routing_service import drain_queued_leads_for_branch
+
+    await drain_queued_leads_for_branch(db, actor.organization_id, fu.branch_id)
     await db.commit()
     return await _serialize_followup(db, fu)
 

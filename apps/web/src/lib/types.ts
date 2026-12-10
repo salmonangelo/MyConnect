@@ -34,6 +34,11 @@ export interface Branch {
   name: string;
   code: string;
   city: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  service_radius_km?: number;
+  is_default_queue?: boolean;
+  default_caller_load_cap?: number;
   is_active: boolean;
   created_at: string;
 }
@@ -61,6 +66,8 @@ export interface UserSummary {
   extension: string | null;
   phone_e164: string | null;
   availability_status: string | null;
+  is_on_leave?: boolean;
+  max_load_cap?: number | null;
   team_ids: string[];
   created_at: string;
 }
@@ -109,6 +116,14 @@ export interface Lead {
   source: string;
   status: string;
   priority: string;
+  age?: number | null;
+  goal?: string | null;
+  location_input?: string | null;
+  pincode?: string | null;
+  assignment_status?: string;
+  consent_given?: boolean;
+  consent_at?: string | null;
+  first_called_at?: string | null;
   notes: string | null;
   last_contacted_at: string | null;
   converted_at: string | null;
@@ -151,6 +166,8 @@ export interface CustomerDetail {
 export interface CallDisposition {
   id: string;
   disposition: string;
+  satisfaction_score?: number | null;
+  summary?: string | null;
   notes: string | null;
   submitted_by_user_id: string;
   created_at: string;
@@ -263,7 +280,12 @@ export interface AnalyticsSummary {
   pending_followups: number;
   overdue_followups: number;
   followup_completion_rate_pct: number;
+  avg_csat_score?: number | null;
+  avg_time_to_first_call_minutes?: number | null;
+  queued_unmatched_leads?: number;
+  queued_at_cap_leads?: number;
   lead_funnel: Array<{ status: string; count: number }>;
+  leads_by_goal?: Array<{ goal: string; count: number }>;
   branch_comparison: Array<{
     branch_id: string;
     branch_name: string;
@@ -274,6 +296,7 @@ export interface AnalyticsSummary {
     total_calls: number;
     connected_calls: number;
     total_duration_seconds: number;
+    avg_csat_score?: number | null;
   }>;
   employee_performance: Array<{
     user_id: string;
@@ -286,5 +309,10 @@ export interface AnalyticsSummary {
     connected_calls: number;
     total_duration_seconds: number;
     pending_followups: number;
+    avg_csat_score?: number | null;
+    open_leads_load?: number;
+    total_workload?: number;
+    effective_load_cap?: number;
+    is_on_leave?: boolean;
   }>;
 }

@@ -5,6 +5,7 @@ from app.api.deps import ActorContext, require_permissions
 from app.core.database import get_db
 from app.schemas.organization import (
     BranchCreate,
+    BranchLoadCapUpdate,
     BranchResponse,
     BranchUpdate,
     ExtensionUpdate,
@@ -14,6 +15,7 @@ from app.schemas.organization import (
     TeamResponse,
     TeamUpdate,
     UserCreate,
+    UserLoadCapUpdate,
     UserSummaryResponse,
     UserUpdate,
 )
@@ -55,6 +57,26 @@ async def update_branch(
     db: AsyncSession = Depends(get_db),
 ):
     return await org_service.update_branch(db, actor, branch_id, payload)
+
+
+@router.patch("/branches/{branch_id}/load-cap", response_model=BranchResponse)
+async def update_branch_load_cap(
+    branch_id: str,
+    payload: BranchLoadCapUpdate,
+    actor: ActorContext = Depends(require_permissions("users:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await org_service.update_branch_load_cap(db, actor, branch_id, payload)
+
+
+@router.patch("/users/{user_id}/load-cap", response_model=UserSummaryResponse)
+async def update_user_load_cap(
+    user_id: str,
+    payload: UserLoadCapUpdate,
+    actor: ActorContext = Depends(require_permissions("users:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await org_service.update_user_load_cap(db, actor, user_id, payload)
 
 
 @router.get("/teams", response_model=list[TeamResponse])

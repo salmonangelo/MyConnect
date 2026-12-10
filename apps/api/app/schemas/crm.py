@@ -12,6 +12,10 @@ LeadStatus = Literal[
     "Follow-up",
     "Converted",
     "Lost",
+    "Trial booked",
+    "Visited",
+    "Joined",
+    "Not interested",
 ]
 LeadPriority = Literal["low", "medium", "high", "urgent"]
 
@@ -59,6 +63,25 @@ class LeadAssignRequest(BaseModel):
 
     lead_ids: list[str] = Field(min_length=1, max_length=500)
     assigned_to_user_id: str
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class PublicEnquiryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    organization_slug: str = Field(default="slam-fitness", min_length=2, max_length=80)
+    name: str = Field(min_length=2, max_length=160)
+    phone: str = Field(min_length=7, max_length=32)
+    age: int = Field(ge=18, le=100)
+    goal: str = Field(min_length=2, max_length=160)
+    location: str = Field(min_length=2, max_length=160)
+    consent: Literal[True]
+    website_hp: str = Field(default="", max_length=200)
+
+
+class PublicEnquiryResponse(BaseModel):
+    status: str
+    reference_id: str
 
 
 class LeadResponse(BaseModel):
@@ -78,6 +101,14 @@ class LeadResponse(BaseModel):
     source: str
     status: str
     priority: str
+    age: int | None = None
+    goal: str | None = None
+    location_input: str | None = None
+    pincode: str | None = None
+    assignment_status: str = "assigned"
+    consent_given: bool = False
+    consent_at: datetime | None = None
+    first_called_at: datetime | None = None
     notes: str | None = None
     last_contacted_at: datetime | None = None
     converted_at: datetime | None = None

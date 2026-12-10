@@ -1,15 +1,17 @@
 import type { MetadataRoute } from "next";
+import { BRAND } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MY CONNECT — Enterprise Telecalling ERP & CRM",
-    short_name: "MY CONNECT",
+    name: `${BRAND.appName} — ${BRAND.orgName} CRM`,
+    short_name: BRAND.appName,
     description:
-      "Multi-branch telecalling ERP, CRM pipeline, and mobile agent calling workspace.",
+      "Multi-studio telecalling and trial booking workspace for SLAM Fitness Studio (concept case study).",
     start_url: "/workspace",
     display: "standalone",
-    background_color: "#f8fafc",
-    theme_color: "#0f172a",
+    background_color: BRAND.colors.canvas,
+    theme_color: BRAND.colors.obsidian,
+    orientation: "portrait-primary",
     icons: [
       {
         src: "/icons/icon-192.svg",
@@ -21,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/icons/icon-512.svg",
         sizes: "512x512",
         type: "image/svg+xml",
-        purpose: "any",
+        purpose: "maskable",
       },
     ],
   };

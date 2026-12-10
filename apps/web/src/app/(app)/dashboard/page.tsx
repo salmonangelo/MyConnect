@@ -68,14 +68,14 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {user?.role === "super_admin" && "Organization Command Center"}
-            {user?.role === "branch_admin" && `${user.branch_name || "Branch"} Operations`}
-            {user?.role === "team_leader" && "Team Performance Overview"}
-            {user?.role === "employee" && "My Telecalling Overview"}
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
+            {user?.role === "super_admin" && "Head Office Command Center"}
+            {user?.role === "branch_admin" && `${user.branch_name || "Studio"} Operations`}
+            {user?.role === "team_leader" && "Head Trainer Pod Overview"}
+            {user?.role === "employee" && "Fitness Consultant Desk"}
           </h1>
-          <p className="text-sm text-slate-500">
-            Live database metrics scoped strictly to your authorized hierarchy.
+          <p className="text-sm text-zinc-500">
+            Live studio enquiry, trial booking, and call metrics scoped to your hierarchy.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -180,7 +180,7 @@ export default function DashboardPage() {
             <div>
               <CardTitle>Central Telephony & Two-Number Invariant</CardTitle>
               <CardDescription>
-                Organization-wide Exotel / Simulator configuration shared across all branches.
+                Central Exotel / Practice Voice configuration shared across all Chennai studios.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -223,32 +223,32 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>
               {analytics.branch_comparison.length > 1
-                ? "Branch Comparison (Leads vs Connected Calls)"
-                : "Lead Pipeline Distribution"}
+                ? "Leads by Studio (Enquiries vs Connected Calls)"
+                : "Leads by Stage & Goal"}
             </CardTitle>
-            <CardDescription>Aggregated directly from MySQL transaction records</CardDescription>
+            <CardDescription>Live trial-to-join funnel across Chennai studios</CardDescription>
           </CardHeader>
           <CardContent className="h-72">
             {analytics.branch_comparison.length > 1 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analytics.branch_comparison}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
                   <XAxis dataKey="branch_name" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="total_leads" name="Leads" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="connected_calls" name="Connected Calls" fill="#059669" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="converted_leads" name="Converted" fill="#d97706" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="total_leads" name="Leads" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="connected_calls" name="Connected Calls" fill="#18181b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="converted_leads" name="Joined" fill="#16a34a" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analytics.lead_funnel}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
                   <XAxis dataKey="status" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="count" name="Leads" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="count" name="Leads" fill="#dc2626" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

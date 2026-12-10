@@ -212,6 +212,8 @@ class CallDisposition(Base, UUIDPrimaryKeyMixin):
         CHAR(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     disposition: Mapped[str] = mapped_column(String(40), nullable=False)
+    satisfaction_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
 

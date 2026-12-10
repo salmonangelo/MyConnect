@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { AppProviders } from "@/lib/query-provider";
+import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -16,19 +17,19 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MY CONNECT — Enterprise Telecalling ERP & CRM",
+  title: `${BRAND.appName} — ${BRAND.orgName} CRM`,
   description:
-    "Centralized multi-branch telecalling ERP and CRM platform with scoped analytics and real-time call lifecycle management.",
+    "Centralized multi-studio telecalling and trial conversion CRM concept case study for SLAM Fitness Studio in Chennai.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "MY CONNECT",
+    title: BRAND.appName,
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: BRAND.colors.obsidian,
   width: "device-width",
   initialScale: 1,
 };
@@ -40,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-[100dvh] bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-[100dvh] bg-zinc-100 text-zinc-950 antialiased">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

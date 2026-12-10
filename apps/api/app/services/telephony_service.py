@@ -434,6 +434,8 @@ async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
             CallDispositionResponse(
                 id=disp.id,
                 disposition=disp.disposition,
+                satisfaction_score=disp.satisfaction_score,
+                summary=disp.summary,
                 notes=disp.notes,
                 submitted_by_user_id=disp.submitted_by_user_id,
                 created_at=disp.created_at,
@@ -448,6 +450,21 @@ async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
 async def initiate_outgoing_call(
     db: AsyncSession, actor: ActorContext, payload: CallInitiateRequest
 ) -> CallResponse:
+    pending_disp_call = (
+        await db.execute(
+            select(Call.id)
+            .where(
+                Call.organization_id == actor.organization_id,
+                Call.employee_user_id == actor.user_id,
+                Call.disposition_required.is_(True),
+                Call.disposition_status == "pending",
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if pending_disp_call:
+        raise ConflictError("Submit your pending call disposition before starting a new call")
+
     lead, customer = await get_lead_in_scope(db, actor, payload.lead_id)
     emp = (
         await db.execute(select(EmployeeProfile).where(EmployeeProfile.user_id == actor.user_id))
@@ -460,6 +477,8 @@ async def initiate_outgoing_call(
     settings = get_settings()
 
     now = utc_now()
+    if lead.first_called_at is None:
+        lead.first_called_at = now
     call_id = new_uuid()
     call = Call(
         id=call_id,
@@ -1085,6 +1104,8 @@ async def submit_disposition(
 
     if call.status != "completed":
         raise ValidationDomainError("Disposition can only be saved after a call is completed")
+    if payload.satisfaction_score is not None and call.duration_seconds <= 0:
+        raise ValidationDomainError("Satisfaction score is only allowed on connected completed calls")
 
     existing = (
         await db.execute(select(CallDisposition).where(CallDisposition.call_id == call.id))
@@ -1099,6 +1120,8 @@ async def submit_disposition(
         lead_id=call.lead_id,
         submitted_by_user_id=actor.user_id,
         disposition=payload.disposition,
+        satisfaction_score=payload.satisfaction_score,
+        summary=payload.summary,
         notes=payload.notes,
     )
     db.add(disp)
@@ -1112,6 +1135,10 @@ async def submit_disposition(
             lead.status = new_lead_status
             if new_lead_status == "Converted":
                 lead.converted_at = utc_now()
+            if new_lead_status in ("Converted", "Not Interested", "Lost"):
+                from app.services.routing_service import drain_queued_leads_for_branch
+
+                await drain_queued_leads_for_branch(db, call.organization_id, call.branch_id)
             db.add(
                 LeadActivity(
                     organization_id=call.organization_id,

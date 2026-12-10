@@ -105,6 +105,8 @@ class EmployeeProfile(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     extension: Mapped[str] = mapped_column(String(16), nullable=False)
     phone_e164: Mapped[str] = mapped_column(String(20), nullable=False)
     availability_status: Mapped[str] = mapped_column(String(24), nullable=False, default="available")
+    is_on_leave: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    max_load_cap: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_call_assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="employee_profile", lazy="raise")

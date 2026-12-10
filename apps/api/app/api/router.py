@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
-from app.api.v1 import analytics, auth, crm, health, operations, org, telephony, ws
+from app.api.v1 import analytics, auth, crm, health, operations, org, public, telephony, ws
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)
+api_router.include_router(public.router)
 api_router.include_router(auth.router)
 api_router.include_router(org.router)
 api_router.include_router(crm.router)

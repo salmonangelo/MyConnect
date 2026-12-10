@@ -343,16 +343,17 @@ async def get_actor_profile(db: AsyncSession, actor: ActorContext) -> UserProfil
 
 
 async def issue_ws_ticket(db: AsyncSession, actor: ActorContext) -> WsTicketResponse:
+    from app.services.realtime_service import store_ws_ticket
+
     token_version = (
         await db.execute(select(User.token_version).where(User.id == actor.user_id))
     ).scalar_one_or_none()
     ticket = generate_opaque_token(24)
-    redis = get_async_redis()
     payload = json.dumps({
         "user_id": actor.user_id,
         "session_id": actor.session_id,
         "organization_id": actor.organization_id,
         "token_version": token_version,
     })
-    await redis.setex(f"ws_ticket:{ticket}", 30, payload)
+    await store_ws_ticket(ticket, payload, ttl_seconds=30)
     return WsTicketResponse(ticket=ticket, expires_in=30)

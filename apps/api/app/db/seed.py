@@ -23,26 +23,40 @@ from app.models.telephony import (
     TelephonyNumber,
 )
 
-DEMO_PASSWORD = "DemoPass@123!"
+SEED_PASSWORD = "DemoPass@123!"
 
-INDIAN_FIRST_NAMES = [
-    "Aarav", "Vivaan", "Aditya", "Vihaan", "Arjun", "Sai", "Reyansh", "Ayaan",
-    "Krishna", "Ishaan", "Ananya", "Diya", "Saanvi", "Aadhya", "Pari", "Myra",
-    "Riya", "Kavya", "Neha", "Pooja", "Rahul", "Rohan", "Vikram", "Karthik",
-    "Sneha", "Priya", "Nikhil", "Siddharth", "Meera", "Tanvi",
+CHENNAI_FIRST_NAMES = [
+    "Karthik", "Vignesh", "Praveen", "Aravind", "Surya", "Harish", "Deepak", "Naveen",
+    "Dinesh", "Bala", "Divya", "Keerthana", "Nithya", "Swathi", "Priya", "Aishwarya",
+    "Sneha", "Pavithra", "Ramya", "Shruthi", "Santhosh", "Madhan", "Gokul", "Ashwin",
+    "Kavya", "Lakshmi", "Rohan", "Vikram", "Ananya", "Meera",
 ]
-INDIAN_LAST_NAMES = [
-    "Sharma", "Verma", "Patel", "Reddy", "Nair", "Iyer", "Gupta", "Mehta",
-    "Desai", "Joshi", "Kulkarni", "Bhat", "Singh", "Kapoor", "Malhotra", "Rao",
+CHENNAI_LAST_NAMES = [
+    "Sundaram", "Subramanian", "Krishnan", "Venkatesh", "Natarajan", "Rajendran",
+    "Balasubramanian", "Murugan", "Selvam", "Narayanan", "Raghavan", "Srinivasan",
+    "Chandrasekhar", "Anand", "Kalyanasundaram", "Parthasarathy",
 ]
-COMPANIES = [
-    "Deccan Logistics Pvt Ltd", "Indus FinServe", "Narmada Retail Co", "Sahyadri MedTech",
-    "Vindhya Cloud Systems", "Kaveri Manufacturing", "Chola Realty Group", "Malabar Exports",
-    "Aravalli Textiles", "Godavari Agro Foods",
+SERVICES = [
+    "Functional Training",
+    "Fitness Bootcamp",
+    "Body Transformation",
+    "Weight Loss",
+    "Weight Gain",
 ]
-LEAD_SOURCES = ["website_inbound", "trade_expo", "partner_referral", "google_ads", "csv_campaign"]
+LEAD_SOURCES = [
+    "website_form",
+    "walk_in",
+    "instagram",
+    "referral",
+    "franchise_enquiry",
+]
 LEAD_STATUSES = [
-    "New", "Assigned", "Contacted", "Interested", "Not Interested", "Follow-up", "Converted", "Lost"
+    "New",
+    "Trial booked",
+    "Visited",
+    "Joined",
+    "Not interested",
+    "Lost",
 ]
 PRIORITIES = ["low", "medium", "high", "urgent"]
 
@@ -91,49 +105,60 @@ async def seed_demo_data(db: AsyncSession) -> None:
     roles = await ensure_roles_and_permissions(db)
 
     existing_org = (
-        await db.execute(select(Organization).where(Organization.slug == "apex-enterprise"))
+        await db.execute(select(Organization).where(Organization.slug == "slam-fitness"))
     ).scalar_one_or_none()
     if existing_org:
         await db.commit()
         return
 
-    pw_hash = hash_password_sync(DEMO_PASSWORD)
+    pw_hash = hash_password_sync(SEED_PASSWORD)
     now = utc_now()
 
     org = Organization(
-        name="Apex Enterprise Telecallers (Demo)",
-        slug="apex-enterprise",
+        name="SLAM Fitness Studio",
+        slug="slam-fitness",
         timezone="Asia/Kolkata",
-        business_hours_json={"start": "09:00", "end": "20:00", "days": [1, 2, 3, 4, 5, 6]},
+        business_hours_json={"start": "06:00", "end": "22:00", "days": [1, 2, 3, 4, 5, 6, 7]},
         is_active=True,
     )
     db.add(org)
     await db.flush()
 
-    # 3 Branches
+    # Chennai Studios: Kilpauk Head Office + 2 placeholder Chennai studios
     branches_spec = [
-        ("Bengaluru HQ", "BLR", "Bengaluru"),
-        ("Mumbai West", "BOM", "Mumbai"),
-        ("Delhi NCR", "DEL", "Gurugram"),
+        ("Kilpauk Head Office", "KLP", "Chennai - Kilpauk", 13.0827, 80.2425, 50, True, 25),
+        ("Anna Nagar Studio (Placeholder)", "ANR", "Chennai - Anna Nagar", 13.0850, 80.2101, 50, False, 25),
+        ("Adyar Studio (Placeholder)", "ADY", "Chennai - Adyar", 13.0012, 80.2565, 50, False, 25),
     ]
     branches: list[Branch] = []
-    for name, code, city in branches_spec:
-        b = Branch(organization_id=org.id, name=name, code=code, city=city, is_active=True)
+    for name, code, city, lat, lng, radius_km, is_default, cap in branches_spec:
+        b = Branch(
+            organization_id=org.id,
+            name=name,
+            code=code,
+            city=city,
+            latitude=lat,
+            longitude=lng,
+            service_radius_km=radius_km,
+            is_default_queue=is_default,
+            default_caller_load_cap=cap,
+            is_active=True,
+        )
         db.add(b)
         branches.append(b)
     await db.flush()
 
-    # Central Telephony Config (Organization-only) + EXACTLY 2 Virtual Numbers
-    webhook_token = "demo-webhook-token-apex-2026"
+    # Central Telephony Config (Organization-only) + EXACTLY 2 Virtual Numbers (clearly fake)
+    webhook_token = "slam-webhook-token-local-2026"
     tcfg = TelephonyConfig(
         organization_id=org.id,
         provider_type="simulator",
         exotel_region="in",
-        exotel_account_sid="sim_apex_sid",
+        exotel_account_sid="slam_local_sid",
         webhook_token_encrypted=encrypt_secret(
             webhook_token, associated_data=f"myconnect:telephony:org:{org.id}"
         ),
-        webhook_token_sha256="demo",
+        webhook_token_sha256="seeded",
         recording_enabled=True,
         recording_channels="dual",
         is_active=True,
@@ -147,43 +172,43 @@ async def seed_demo_data(db: AsyncSession) -> None:
         organization_id=org.id,
         telephony_config_id=tcfg.id,
         direction="incoming",
-        phone_e164="+918040001000",
-        exophone_sid="SIM_EXO_IN_001",
-        label="Central Incoming ExoPhone (Demo)",
+        phone_e164="+914400001000",
+        exophone_sid="SIM_SLAM_IN_001",
+        label="Central Incoming Studio Line",
         is_active=True,
     )
     num_out = TelephonyNumber(
         organization_id=org.id,
         telephony_config_id=tcfg.id,
         direction="outgoing",
-        phone_e164="+918040002000",
-        exophone_sid="SIM_EXO_OUT_001",
-        label="Central Outgoing ExoPhone (Demo)",
+        phone_e164="+914400002000",
+        exophone_sid="SIM_SLAM_OUT_001",
+        label="Central Outgoing Studio Line",
         is_active=True,
     )
     db.add_all([num_in, num_out])
     await db.flush()
 
-    # Super Admin
-    super_admin = User(
+    # Head Office (super_admin)
+    head_office = User(
         organization_id=org.id,
         branch_id=None,
         role_id=roles["super_admin"].id,
-        email="superadmin@myconnect.demo",
-        full_name="Rajeshwari Menon",
+        email="headoffice@slamfit.example",
+        full_name="Karthikeyan Sundaram",
         password_hash=pw_hash,
         is_active=True,
         recording_access_authorized=True,
     )
-    db.add(super_admin)
+    db.add(head_office)
 
-    # 3 Branch Admins (BLR authorized for recordings, BOM/DEL not authorized by default)
-    branch_admin_specs = [
-        (branches[0], "blr.admin@myconnect.demo", "Siddharth Rao", True),
-        (branches[1], "bom.admin@myconnect.demo", "Nandini Deshmukh", False),
-        (branches[2], "del.admin@myconnect.demo", "Vikramaditya Khanna", False),
+    # Studio Managers (branch_admin)
+    manager_specs = [
+        (branches[0], "kilpauk.manager@slamfit.example", "Meenakshi Ramanathan", True),
+        (branches[1], "annanagar.manager@slamfit.example", "Senthil Nathan", False),
+        (branches[2], "adyar.manager@slamfit.example", "Divya Balasubramanian", False),
     ]
-    for branch, email, full_name, rec_auth in branch_admin_specs:
+    for branch, email, full_name, rec_auth in manager_specs:
         db.add(
             User(
                 organization_id=org.id,
@@ -197,11 +222,11 @@ async def seed_demo_data(db: AsyncSession) -> None:
             )
         )
 
-    # 3 Team Leaders + 3 Teams + 6 Employees
+    # Head Trainers (team_leader) + Studio Teams + Fitness Consultants (employee)
     tl_specs = [
-        (branches[0], "blr.tl@myconnect.demo", "Anirudh Kulkarni", "EXT-201", "+919845000201", "BLR Alpha Pod"),
-        (branches[1], "bom.tl@myconnect.demo", "Priyanka Joshi", "EXT-202", "+919820000202", "BOM Enterprise Pod"),
-        (branches[2], "del.tl@myconnect.demo", "Gaurav Malhotra", "EXT-203", "+919811000203", "DEL Growth Pod"),
+        (branches[0], "kilpauk.trainer@slamfit.example", "Praveen Rajendran", "EXT-201", "+919000000201", "Kilpauk Floor Team"),
+        (branches[1], "annanagar.trainer@slamfit.example", "Keerthana Subramanian", "EXT-202", "+919000000202", "Anna Nagar Floor Team"),
+        (branches[2], "adyar.trainer@slamfit.example", "Harishankar Narayanan", "EXT-203", "+919000000203", "Adyar Floor Team"),
     ]
     teams: list[Team] = []
     for branch, email, full_name, ext, phone, team_name in tl_specs:
@@ -239,12 +264,12 @@ async def seed_demo_data(db: AsyncSession) -> None:
         teams.append(team)
 
     emp_specs = [
-        (branches[0], teams[0], "emp1.blr@myconnect.demo", "Kiran Gowda", "EXT-101", "+919845000101"),
-        (branches[0], teams[0], "emp2.blr@myconnect.demo", "Sneha Hegde", "EXT-102", "+919845000102"),
-        (branches[1], teams[1], "emp1.bom@myconnect.demo", "Rohan Sawant", "EXT-103", "+919820000103"),
-        (branches[1], teams[1], "emp2.bom@myconnect.demo", "Meera Nair", "EXT-104", "+919820000104"),
-        (branches[2], teams[2], "emp1.del@myconnect.demo", "Aditya Verma", "EXT-105", "+919811000105"),
-        (branches[2], teams[2], "emp2.del@myconnect.demo", "Tanvi Kapoor", "EXT-106", "+919811000106"),
+        (branches[0], teams[0], "aravind.klp@slamfit.example", "Aravind Krishnan", "EXT-101", "+919000000101"),
+        (branches[0], teams[0], "nithya.klp@slamfit.example", "Nithya Venkataraman", "EXT-102", "+919000000102"),
+        (branches[1], teams[1], "vignesh.anr@slamfit.example", "Vigneshwaran Selvam", "EXT-103", "+919000000103"),
+        (branches[1], teams[1], "swathi.anr@slamfit.example", "Swathi Murugan", "EXT-104", "+919000000104"),
+        (branches[2], teams[2], "deepak.ady@slamfit.example", "Deepak Natarajan", "EXT-105", "+919000000105"),
+        (branches[2], teams[2], "pavithra.ady@slamfit.example", "Pavithra Srinivasan", "EXT-106", "+919000000106"),
     ]
     employees: list[tuple[User, Branch, Team, EmployeeProfile]] = []
     for branch, team, email, full_name, ext, phone in emp_specs:
@@ -273,34 +298,36 @@ async def seed_demo_data(db: AsyncSession) -> None:
         employees.append((emp_user, branch, team, profile))
     await db.flush()
 
-    # Deterministic PRNG for 108 realistic sample customers & leads
-    rng = random.Random(20261208)
+    # Deterministic PRNG for 108 synthetic Chennai enquiry leads (fake phones/emails only)
+    rng = random.Random(20261210)
     leads_created: list[Lead] = []
     for idx in range(108):
-        fn = INDIAN_FIRST_NAMES[idx % len(INDIAN_FIRST_NAMES)]
-        ln = INDIAN_LAST_NAMES[(idx * 3) % len(INDIAN_LAST_NAMES)]
+        fn = CHENNAI_FIRST_NAMES[idx % len(CHENNAI_FIRST_NAMES)]
+        ln = CHENNAI_LAST_NAMES[(idx * 3) % len(CHENNAI_LAST_NAMES)]
         full_name = f"{fn} {ln}"
-        phone_e164 = f"+9198{10000000 + idx * 7919:08d}"
-        branch_idx = idx % 3
+        phone_e164 = f"+9190001{10000 + idx:05d}"
         emp_user, branch, team, emp_profile = employees[idx % len(employees)]
         status = LEAD_STATUSES[idx % len(LEAD_STATUSES)]
         priority = PRIORITIES[idx % len(PRIORITIES)]
         source = LEAD_SOURCES[idx % len(LEAD_SOURCES)]
-        company = COMPANIES[idx % len(COMPANIES)]
+        service_goal = SERVICES[idx % len(SERVICES)]
 
         customer = Customer(
             organization_id=org.id,
             full_name=full_name,
             phone_e164=phone_e164,
-            email=f"{fn.lower()}.{ln.lower()}.{idx}@example.in",
-            company=company,
+            email=f"{fn.lower()}.{ln.lower()}.{idx}@example.invalid",
+            company=service_goal,
             city=branch.city,
-            notes="Synthetic demo customer record",
+            notes=f"Goal: {service_goal} ({branch.name})",
         )
         db.add(customer)
         await db.flush()
 
         assigned_user_id = emp_user.id if status != "New" else None
+        pincodes = {"KLP": "600010", "ANR": "600040", "ADY": "600020"}
+        created_offset = now - timedelta(hours=rng.randint(24, 120))
+        first_call_ts = created_offset + timedelta(minutes=rng.randint(8, 90)) if idx < 36 else None
         lead = Lead(
             organization_id=org.id,
             branch_id=branch.id,
@@ -310,9 +337,19 @@ async def seed_demo_data(db: AsyncSession) -> None:
             source=source,
             status=status,
             priority=priority,
-            notes=f"Synthetic demo lead #{idx + 1} for {company}",
-            last_contacted_at=now - timedelta(hours=rng.randint(1, 96)) if status not in ("New", "Assigned") else None,
-            converted_at=now - timedelta(hours=rng.randint(2, 72)) if status == "Converted" else None,
+            age=20 + (idx % 25),
+            goal=service_goal,
+            location_input=branch.city,
+            pincode=pincodes.get(branch.code, "600010"),
+            matched_lat=branch.latitude,
+            matched_lng=branch.longitude,
+            assignment_status="assigned" if assigned_user_id else "queued_at_cap",
+            consent_given=True,
+            consent_at=created_offset,
+            first_called_at=first_call_ts,
+            notes=f"Goal: {service_goal} | Source: {source} | Studio: {branch.name}",
+            last_contacted_at=now - timedelta(hours=rng.randint(1, 96)) if status != "New" else None,
+            converted_at=now - timedelta(hours=rng.randint(2, 72)) if status == "Joined" else None,
         )
         db.add(lead)
         await db.flush()
@@ -324,13 +361,13 @@ async def seed_demo_data(db: AsyncSession) -> None:
                 branch_id=branch.id,
                 lead_id=lead.id,
                 customer_id=customer.id,
-                actor_user_id=super_admin.id,
+                actor_user_id=head_office.id,
                 activity_type="lead_created",
-                summary=f"Lead created from {source} ({branch.code})",
+                summary=f"Enquiry received via {source} for {service_goal} ({branch.code})",
             )
         )
 
-        # Create realistic historical calls for first 36 leads
+        # Historical calls for first 36 leads
         if idx < 36:
             call_statuses = ["completed", "completed", "completed", "missed", "busy", "no_answer"]
             c_status = call_statuses[idx % len(call_statuses)]
@@ -389,7 +426,14 @@ async def seed_demo_data(db: AsyncSession) -> None:
             ])
 
             if c_status == "completed":
-                disps = ["Interested", "Follow-up Required", "Converted", "Call Back Later", "Not Interested"]
+                disps = [
+                    "Interested",
+                    "Trial booked",
+                    "Call back",
+                    "Price concern",
+                    "Joined",
+                    "Wrong number",
+                ]
                 disp = disps[idx % len(disps)]
                 db.add(
                     CallDisposition(
@@ -399,7 +443,9 @@ async def seed_demo_data(db: AsyncSession) -> None:
                         lead_id=lead.id,
                         submitted_by_user_id=emp_user.id,
                         disposition=disp,
-                        notes=f"Seeded call outcome: {disp}",
+                        satisfaction_score=3 + (idx % 3),
+                        summary=f"Discussed {service_goal} trial schedule and studio timings ({disp}).",
+                        notes=f"{service_goal} enquiry outcome: {disp}",
                     )
                 )
                 db.add(
@@ -408,7 +454,7 @@ async def seed_demo_data(db: AsyncSession) -> None:
                         branch_id=branch.id,
                         call_id=call.id,
                         storage_backend="local",
-                        object_key=f"orgs/{org.id}/calls/{call.id}/demo.wav",
+                        object_key=f"orgs/{org.id}/calls/{call.id}/sample_recording.wav",
                         mime_type="audio/wav",
                         duration_seconds=duration,
                         file_size_bytes=44100,
@@ -416,7 +462,7 @@ async def seed_demo_data(db: AsyncSession) -> None:
                     )
                 )
 
-        # Create realistic follow-ups for first 18 leads
+        # Follow-ups for first 18 leads
         if idx < 18:
             fu_statuses = ["Pending", "Due", "Overdue", "Completed"]
             fu_status = fu_statuses[idx % len(fu_statuses)]
@@ -430,8 +476,8 @@ async def seed_demo_data(db: AsyncSession) -> None:
                     customer_id=customer.id,
                     assigned_to_user_id=emp_user.id,
                     created_by_user_id=emp_user.id,
-                    title=f"Follow-up call with {full_name}",
-                    notes="Discuss enterprise onboarding proposal",
+                    title=f"Trial follow-up with {full_name}",
+                    notes=f"Confirm studio visit for {service_goal}",
                     due_at=now + due_delta,
                     status=fu_status,
                     completed_at=now - timedelta(hours=1) if fu_status == "Completed" else None,
@@ -441,12 +487,12 @@ async def seed_demo_data(db: AsyncSession) -> None:
     db.add(
         AuditLog(
             organization_id=org.id,
-            actor_user_id=super_admin.id,
+            actor_user_id=head_office.id,
             action="seed.initialized",
             resource_type="organization",
             resource_id=org.id,
             status="success",
-            metadata={"branches": 3, "leads": len(leads_created)},
+            metadata={"studios": 3, "leads": len(leads_created)},
         )
     )
     await db.commit()

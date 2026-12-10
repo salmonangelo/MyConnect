@@ -27,6 +27,7 @@ import type { NotificationItem } from "@/lib/types";
 import { cn, formatUtcToLocal } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BRAND, ROLE_LABELS } from "@/lib/brand";
 import { PwaSupport } from "@/components/pwa/PwaSupport";
 
 const RealtimeContext = React.createContext<ScopedRealtimeEvent | null>(null);
@@ -50,8 +51,14 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   {
     href: "/team",
-    label: "Branches & Teams",
+    label: "Studios & Trainers",
     icon: Building2,
+    roles: ["super_admin", "branch_admin", "team_leader"],
+  },
+  {
+    href: "/routing",
+    label: "Routing & Queue",
+    icon: PhoneForwarded,
     roles: ["super_admin", "branch_admin", "team_leader"],
   },
   {
@@ -68,12 +75,7 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-const ROLE_LABELS: Record<string, string> = {
-  super_admin: "Super Admin",
-  branch_admin: "Branch Admin",
-  team_leader: "Team Leader",
-  employee: "Employee",
-};
+// Role labels imported from @/lib/brand
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -117,14 +119,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-h-[100dvh]">
         {/* Desktop Left Rail */}
-        <aside className="hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-300 lg:flex">
-          <div className="flex h-16 items-center gap-2.5 border-b border-slate-800 px-5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-600 text-white">
+        <aside className="hidden w-60 shrink-0 flex-col bg-zinc-950 text-zinc-300 lg:flex">
+          <div className="flex h-16 items-center gap-2.5 border-b border-zinc-800 px-5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-red-600 text-white">
               <PhoneCall className="h-4 w-4" />
             </div>
             <div>
-              <div className="text-sm font-semibold tracking-tight text-white">MY CONNECT</div>
-              <div className="text-[11px] text-slate-400">Enterprise Telecalling</div>
+              <div className="text-sm font-bold tracking-tight text-white">{BRAND.appName}</div>
+              <div className="text-[11px] text-zinc-400">{BRAND.orgName}</div>
             </div>
           </div>
 
@@ -139,8 +141,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
                     active
-                      ? "bg-blue-700 text-white"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      ? "bg-red-600 text-white"
+                      : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -191,11 +193,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
               <div>
-                <div className="text-sm font-semibold text-slate-900">
-                  {user?.organization_name || "MY CONNECT"}
+                <div className="text-sm font-semibold text-zinc-900">
+                  {user?.organization_name || BRAND.orgName}
                 </div>
-                <div className="text-xs text-slate-500">
-                  {user?.branch_name ? `Branch: ${user.branch_name}` : "Organization-Wide Scope"}
+                <div className="text-xs text-zinc-500">
+                  {user?.branch_name ? `Studio: ${user.branch_name}` : "Chennai Head Office Scope"}
                 </div>
               </div>
             </div>
@@ -320,6 +322,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </main>
           </RealtimeContext.Provider>
+
+          <footer className="border-t border-zinc-200 bg-white px-4 py-3 text-center text-xs text-zinc-500 pb-20 lg:pb-3">
+            {BRAND.disclaimerFooter}
+          </footer>
 
           {/* Mobile Employee Quick Bottom Bar */}
           <nav
