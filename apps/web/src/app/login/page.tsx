@@ -149,25 +149,27 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="mt-6 border-t border-zinc-200 pt-4">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-                <Shield className="h-3.5 w-3.5 text-red-600" />
-                <span>Quick Studio Sign-In (Sample Accounts)</span>
+            {process.env.NEXT_PUBLIC_SHOW_SAMPLE_ACCOUNTS === "true" && (
+              <div className="mt-6 border-t border-zinc-200 pt-4">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+                  <Shield className="h-3.5 w-3.5 text-red-600" />
+                  <span>Quick Studio Sign-In (Sample Accounts)</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {SAMPLE_SIGNIN_ACCOUNTS.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      onClick={() => fillAccount(acc.email)}
+                      className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-left text-xs transition hover:border-red-300 hover:bg-red-50"
+                    >
+                      <div className="font-semibold text-zinc-900">{acc.label}</div>
+                      <div className="text-[11px] text-zinc-500">{acc.scope}</div>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                {SAMPLE_SIGNIN_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => fillAccount(acc.email)}
-                    className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-left text-xs transition hover:border-red-300 hover:bg-red-50"
-                  >
-                    <div className="font-semibold text-zinc-900">{acc.label}</div>
-                    <div className="text-[11px] text-zinc-500">{acc.scope}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>

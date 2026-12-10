@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = (
         "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3010,http://127.0.0.1:3010"
     )
-    TRUSTED_PROXY_IPS: str = "127.0.0.1,::1"
+    TRUSTED_PROXY_IPS: str = "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
     JWT_SECRET_KEY: str = _DEV_JWT_DEFAULT
     JWT_ALGORITHM: str = "HS256"
@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # Base64url 32-byte key for AES-256-GCM credential encryption
     TELEPHONY_ENCRYPTION_KEY: str = _DEV_ENC_DEFAULT
 
+    DB_SSL: bool = False
     DATABASE_URL: str = "mysql+asyncmy://myconnect:myconnect_pass@localhost:3307/myconnect"
     SYNC_DATABASE_URL: str = "mysql+pymysql://myconnect:myconnect_pass@localhost:3307/myconnect"
     TEST_DATABASE_URL: str = "mysql+asyncmy://myconnect:myconnect_pass@localhost:3307/myconnect_test"
@@ -59,15 +60,22 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _validate_prod_secrets(self) -> "Settings":
         if self.APP_ENV not in ("development", "test"):
-            if self.JWT_SECRET_KEY == _DEV_JWT_DEFAULT or len(self.JWT_SECRET_KEY) < 32:
+            if self.JWT_SECRET_KEY == _DEV_JWT_DEFAULT or len(self.JWT_SECRET_KEY) < 32 or "replace-with" in self.JWT_SECRET_KEY:
                 raise ValueError("Production requires a strong non-default JWT_SECRET_KEY (>=32 chars)")
-            if self.TELEPHONY_ENCRYPTION_KEY == _DEV_ENC_DEFAULT:
+            if self.TELEPHONY_ENCRYPTION_KEY == _DEV_ENC_DEFAULT or "replace-with" in self.TELEPHONY_ENCRYPTION_KEY:
                 raise ValueError("Production requires a unique TELEPHONY_ENCRYPTION_KEY")
+            if self.DATABASE_URL.startswith("sqlite") or self.SYNC_DATABASE_URL.startswith("sqlite"):
+                raise ValueError("Production cannot use SQLite; configure a MySQL/TiDB connection URL")
         return self
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        origins = [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        if self.FRONTEND_URL:
+            fe = self.FRONTEND_URL.strip().rstrip("/")
+            if fe and fe not in origins:
+                origins.append(fe)
+        return origins
 
     @property
     def exotel_allowed_ip_list(self) -> list[str]:

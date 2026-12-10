@@ -1,3 +1,4 @@
+import ssl
 from collections.abc import AsyncGenerator
 
 from sqlalchemy import create_engine, event
@@ -14,6 +15,12 @@ from app.core.config import get_settings
 
 def _is_sqlite(url: str) -> bool:
     return url.startswith("sqlite")
+
+
+def _build_ssl_context(settings) -> ssl.SSLContext | None:
+    if settings.DB_SSL or "ssl=true" in settings.DATABASE_URL.lower():
+        return ssl.create_default_context()
+    return None
 
 
 def create_async_db_engine(url: str | None = None) -> AsyncEngine:
@@ -33,13 +40,18 @@ def create_async_db_engine(url: str | None = None) -> AsyncEngine:
 
         return engine
 
+    connect_args: dict = {"init_command": "SET time_zone = '+00:00'"}
+    ssl_ctx = _build_ssl_context(settings)
+    if ssl_ctx is not None:
+        connect_args["ssl"] = ssl_ctx
+
     return create_async_engine(
         target_url,
         pool_pre_ping=True,
         pool_recycle=1800,
         pool_size=10,
         max_overflow=20,
-        connect_args={"init_command": "SET time_zone = '+00:00'"},
+        connect_args=connect_args,
     )
 
 
@@ -61,10 +73,15 @@ def create_sync_session_factory(url: str | None = None) -> sessionmaker[Session]
             connect_args={"check_same_thread": False},
         )
     else:
+        connect_args: dict = {}
+        ssl_ctx = _build_ssl_context(settings)
+        if ssl_ctx is not None:
+            connect_args["ssl"] = ssl_ctx
         sync_engine = create_engine(
             target_url,
             pool_pre_ping=True,
             pool_recycle=1800,
+            connect_args=connect_args,
         )
     return sessionmaker(bind=sync_engine, expire_on_commit=False, autoflush=False)
 

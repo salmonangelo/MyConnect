@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.errors import NotFoundError, RateLimitError, ValidationDomainError
 from app.core.geo import GeoMatch, haversine_km, resolve_chennai_location
 from app.core.permissions import ROLE_BRANCH_ADMIN, ROLE_EMPLOYEE
@@ -41,8 +42,9 @@ async def _check_public_rate_limit(bucket: str, limit: int, window_seconds: int)
         return
     except RateLimitError:
         raise
-    except Exception:
-        pass
+    except Exception as exc:
+        if get_settings().APP_ENV == "production":
+            raise RateLimitError("Enquiry rate limiter unavailable. Please retry shortly.") from exc
 
     now = time.monotonic()
     timestamps = [t for t in _IN_MEMORY_RATE_LIMITS.get(bucket, []) if (now - t) < window_seconds]

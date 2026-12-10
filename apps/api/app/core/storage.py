@@ -85,10 +85,17 @@ def get_recording_storage() -> RecordingStorage:
     settings = get_settings()
     if settings.APP_ENV == "test":
         return LocalFallbackStorage()
+    if not settings.S3_ENDPOINT_URL or not settings.S3_ACCESS_KEY or not settings.S3_SECRET_KEY:
+        if settings.APP_ENV == "production":
+            logger.warning("s3_unconfigured_recordings_not_persistent")
+        return LocalFallbackStorage()
     try:
         storage = MinioRecordingStorage()
         storage.ensure_bucket()
         return storage
     except (BotoCoreError, ClientError, OSError) as exc:
-        logger.warning("minio_unavailable_using_local_fallback", error=str(exc))
+        if settings.APP_ENV == "production":
+            logger.warning("s3_unavailable_recordings_not_persistent", error=str(exc))
+        else:
+            logger.warning("minio_unavailable_using_local_fallback", error=str(exc))
         return LocalFallbackStorage()

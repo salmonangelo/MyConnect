@@ -212,17 +212,19 @@ export default function CallingWorkspacePage() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            simulateIncomingMutation.mutate(selectedLead?.customer_phone_e164 || "+919845099887")
-          }
-          disabled={simulateIncomingMutation.isPending}
-        >
-          <PhoneIncoming className="h-3.5 w-3.5 text-red-600" />
-          Test Incoming Call
-        </Button>
+        {process.env.NEXT_PUBLIC_ENABLE_PRACTICE_CONTROLS === "true" && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              simulateIncomingMutation.mutate(selectedLead?.customer_phone_e164 || "+919000199887")
+            }
+            disabled={simulateIncomingMutation.isPending}
+          >
+            <PhoneIncoming className="h-3.5 w-3.5 text-red-600" />
+            Test Incoming Call
+          </Button>
+        )}
       </div>
 
       {errorMsg && (
@@ -266,7 +268,8 @@ export default function CallingWorkspacePage() {
 
           <CardContent className="space-y-4">
             {/* Practice Call Controls */}
-            {activeCall.provider === "simulator" &&
+            {process.env.NEXT_PUBLIC_ENABLE_PRACTICE_CONTROLS === "true" &&
+              activeCall.provider === "simulator" &&
               ["queued", "ringing", "connected"].includes(activeCall.status) && (
                 <div className="flex flex-wrap gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3">
                   <span className="w-full text-[11px] font-medium uppercase tracking-wide text-zinc-500">

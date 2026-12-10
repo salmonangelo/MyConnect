@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -72,9 +73,30 @@ async def lifespan(_: FastAPI):
                     br.is_default_queue = is_def
             await db.commit()
         logger.info("sqlite_local_schema_and_seed_ready")
+    scheduler_task: asyncio.Task | None = None
     if settings.APP_ENV != "test":
         await ws_manager.start_redis_fanout()
+
+        async def _followup_scheduler_loop() -> None:
+            from app.workers.tasks import scan_followup_reminders
+
+            while True:
+                try:
+                    await asyncio.sleep(60)
+                    await asyncio.to_thread(scan_followup_reminders)
+                except asyncio.CancelledError:
+                    break
+                except Exception as exc:
+                    logger.warning("in_process_followup_scan_failed", error=str(exc))
+
+        scheduler_task = asyncio.create_task(_followup_scheduler_loop())
     yield
+    if scheduler_task is not None:
+        scheduler_task.cancel()
+        try:
+            await scheduler_task
+        except asyncio.CancelledError:
+            pass
     if settings.APP_ENV != "test":
         await ws_manager.stop_redis_fanout()
     logger.info("myconnect_api_stopping")

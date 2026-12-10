@@ -32,8 +32,9 @@ async def _check_rate_limit(bucket: str, limit: int) -> None:
             raise RateLimitError("Too many requests. Please wait a minute.")
     except RateLimitError:
         raise
-    except Exception:
-        pass
+    except Exception as exc:
+        if get_settings().APP_ENV == "production":
+            raise RateLimitError("Authentication rate limiter unavailable. Please retry shortly.") from exc
 
 
 async def _build_user_profile(db: AsyncSession, user: User, role_name: str, org: Organization) -> UserProfileResponse:
