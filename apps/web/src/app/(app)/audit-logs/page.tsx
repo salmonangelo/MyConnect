@@ -35,11 +35,11 @@ export default function AuditLogsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Audit Logs</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">Audit Logs</h1>
+          <p className="text-sm text-[var(--muted-foreground)]">
             Immutable security trail for authentication, telephony changes, imports, and recording access.
           </p>
         </div>
@@ -59,44 +59,46 @@ export default function AuditLogsPage() {
           </CardTitle>
           <CardDescription>Timestamps stored in UTC and displayed in local time</CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent>
           {isLoading ? (
-            <div className="h-48 animate-pulse rounded bg-slate-100" />
+            <div className="h-48 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="py-2 pr-4">Timestamp</th>
-                  <th className="py-2 pr-4">Action</th>
-                  <th className="py-2 pr-4">Actor</th>
-                  <th className="py-2 pr-4">Resource</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2">Metadata</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {logs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="py-2.5 pr-4 text-slate-500 whitespace-nowrap">
-                      {formatUtcToLocal(log.created_at)}
-                    </td>
-                    <td className="font-mono-telemetry py-2.5 pr-4 font-medium text-slate-900">
-                      {log.action}
-                    </td>
-                    <td className="py-2.5 pr-4 text-slate-700">{log.actor_name || "System"}</td>
-                    <td className="font-mono-telemetry py-2.5 pr-4 text-slate-600">
-                      {log.resource_type}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <Badge variant={statusToBadgeVariant(log.status)}>{log.status}</Badge>
-                    </td>
-                    <td className="font-mono-telemetry py-2.5 text-slate-500">
-                      {log.metadata_json ? JSON.stringify(log.metadata_json) : "—"}
-                    </td>
+            <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-[var(--card)]">
+                  <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                    <th className="py-2 pr-4">Timestamp</th>
+                    <th className="py-2 pr-4">Action</th>
+                    <th className="py-2 pr-4">Actor</th>
+                    <th className="py-2 pr-4">Resource</th>
+                    <th className="py-2 pr-4">Status</th>
+                    <th className="py-2">Metadata</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
+                  {logs.map((log) => (
+                    <tr key={log.id} className="hover:bg-[var(--surface-subtle)]">
+                      <td className="py-2.5 pr-4 text-[var(--muted-foreground)] whitespace-nowrap">
+                        {formatUtcToLocal(log.created_at)}
+                      </td>
+                      <td className="font-mono-telemetry py-2.5 pr-4 font-medium text-[var(--foreground)]">
+                        {log.action}
+                      </td>
+                      <td className="py-2.5 pr-4 text-[var(--text-body)]">{log.actor_name || "System"}</td>
+                      <td className="font-mono-telemetry py-2.5 pr-4 text-[var(--text-body)]">
+                        {log.resource_type}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <Badge variant={statusToBadgeVariant(log.status)}>{log.status}</Badge>
+                      </td>
+                      <td className="font-mono-telemetry py-2.5 text-[var(--muted-foreground)]">
+                        {log.metadata_json ? JSON.stringify(log.metadata_json) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </CardContent>
       </Card>

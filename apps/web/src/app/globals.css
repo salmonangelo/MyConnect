@@ -1,30 +1,109 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f4f5;
-  --foreground: #09090b;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --text-body: #334155;
+  --muted-foreground: #64748b;
   --card: #ffffff;
-  --card-foreground: #09090b;
-  --primary: #dc2626;
+  --card-foreground: #0f172a;
+  --surface-subtle: #f8fafc;
+  --surface-muted: #f1f5f9;
+  --primary: #1d4ed8;
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --border: #e4e4e7;
-  --destructive: #b91c1c;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f8fafc;
+  --border: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --border-input: #cbd5e1;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --ring: #dc2626;
+  --ring: #2563eb;
+  --shadow-card: 0 10px 25px -5px rgba(59, 130, 246, 0.2), 0 4px 10px -4px rgba(59, 130, 246, 0.12);
+  --shadow-popover: 0 12px 30px -5px rgba(59, 130, 246, 0.22), 0 4px 12px -2px rgba(96, 165, 250, 0.14);
+  --navbar-bg: #ffffff;
+  --sidebar-bg: #ffffff;
+  --sidebar-fg: #475569;
+  --sidebar-muted: #64748b;
+  --sidebar-border: #93c5fd;
+  --sidebar-divider: #e2e8f0;
+  --sidebar-hover: #eff6ff;
+  --sidebar-edge-shadow: inset -14px 0 24px -14px rgba(37, 99, 235, 0.26), inset 10px 10px 22px -18px rgba(37, 99, 235, 0.14), inset 10px -10px 22px -18px rgba(37, 99, 235, 0.14), 2px 0 12px -4px rgba(59, 130, 246, 0.14);
+  --navbar-shadow: inset 12px 10px 24px -18px rgba(37, 99, 235, 0.14), 0 2px 10px -4px rgba(148, 163, 184, 0.14);
 }
 
 body {
   background-color: var(--background);
-  color: var(--foreground);
+  color: var(--text-body);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.theme-card {
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.theme-popover {
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border-color: var(--border);
+  box-shadow: var(--shadow-popover);
+}
+
+.theme-sidebar {
+  background-color: var(--sidebar-bg);
+  color: var(--sidebar-fg);
+  border-right: 1px solid var(--sidebar-border);
+  box-shadow: var(--sidebar-edge-shadow);
+}
+
+.theme-navbar {
+  background-color: var(--navbar-bg);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--sidebar-border);
+  box-shadow: var(--navbar-shadow);
 }
 
 .font-mono-telemetry {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* Global Custom Scrollbar — Blue & Clean White */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(235, 243, 255, 0.55);
+  border-radius: 9999px;
+  margin-block: 6px;
+  margin-inline: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #3b82f6;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #2563eb;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #3b82f6 #f5f9ff;
+  }
 }

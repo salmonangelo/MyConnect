@@ -23,7 +23,7 @@ export default function CustomerDetailPage() {
   });
 
   if (isLoading) {
-    return <div className="h-64 animate-pulse rounded-lg border border-slate-200 bg-white" />;
+    return <div className="theme-card h-64 animate-pulse rounded-2xl border" />;
   }
 
   if (error || !data) {
@@ -48,10 +48,10 @@ export default function CustomerDetailPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
             {customer.full_name}
           </h1>
-          <p className="font-mono-telemetry text-xs text-slate-500">{customer.phone_e164}</p>
+          <p className="font-mono-telemetry text-xs text-[var(--muted-foreground)]">{customer.phone_e164}</p>
         </div>
       </div>
 
@@ -62,44 +62,44 @@ export default function CustomerDetailPage() {
             <CardDescription>Centralized organization master record</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <div className="flex items-center gap-2 text-slate-700">
-              <Phone className="h-4 w-4 text-slate-400" />
+            <div className="flex items-center gap-2 text-[var(--text-body)]">
+              <Phone className="h-4 w-4 text-[var(--muted-foreground)]" />
               <span className="font-mono-telemetry">{customer.phone_e164}</span>
             </div>
             {customer.email && (
-              <div className="flex items-center gap-2 text-slate-700">
-                <Mail className="h-4 w-4 text-slate-400" />
+              <div className="flex items-center gap-2 text-[var(--text-body)]">
+                <Mail className="h-4 w-4 text-[var(--muted-foreground)]" />
                 <span>{customer.email}</span>
               </div>
             )}
             {customer.company && (
-              <div className="flex items-center gap-2 text-slate-700">
-                <Building2 className="h-4 w-4 text-slate-400" />
+              <div className="flex items-center gap-2 text-[var(--text-body)]">
+                <Building2 className="h-4 w-4 text-[var(--muted-foreground)]" />
                 <span>{customer.company}</span>
               </div>
             )}
             {customer.city && (
-              <div className="flex items-center gap-2 text-slate-700">
-                <MapPin className="h-4 w-4 text-slate-400" />
+              <div className="flex items-center gap-2 text-[var(--text-body)]">
+                <MapPin className="h-4 w-4 text-[var(--muted-foreground)]" />
                 <span>{customer.city}</span>
               </div>
             )}
 
-            <div className="border-t border-slate-100 pt-3">
-              <div className="mb-2 text-xs font-semibold uppercase text-slate-500">
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              <div className="mb-2 text-xs font-semibold uppercase text-[var(--muted-foreground)]">
                 Scoped Branch Leads ({leads.length})
               </div>
               <div className="space-y-2">
                 {leads.map((l) => (
                   <div
                     key={l.id}
-                    className="rounded-md border border-slate-100 bg-slate-50 p-2.5 text-xs"
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-800">{l.branch_name || "Branch"}</span>
+                      <span className="font-medium text-[var(--foreground)]">{l.branch_name || "Branch"}</span>
                       <Badge variant={statusToBadgeVariant(l.status)}>{l.status}</Badge>
                     </div>
-                    <div className="mt-1 text-slate-500">
+                    <div className="mt-1 text-[var(--muted-foreground)]">
                       Owner: {l.assigned_to_name || "Unassigned"} • Source: {l.source}
                     </div>
                   </div>
@@ -118,25 +118,25 @@ export default function CustomerDetailPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {timeline.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">
+              <p className="py-8 text-center text-xs text-[var(--muted-foreground)]">
                 No interactions recorded yet.
               </p>
             ) : (
               timeline.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-md border border-slate-200 bg-white p-3.5 text-sm"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge variant={statusToBadgeVariant(item.item_type)}>{item.item_type}</Badge>
-                      <span className="font-medium text-slate-900">{item.title}</span>
+                      <span className="font-medium text-[var(--foreground)]">{item.title}</span>
                     </div>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-[var(--muted-foreground)]">
                       {formatUtcToLocal(item.created_at)}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-600">{item.summary}</p>
+                  <p className="mt-1.5 text-xs text-[var(--text-body)]">{item.summary}</p>
                 </div>
               ))
             )}

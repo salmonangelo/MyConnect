@@ -2,7 +2,7 @@
 // SECURITY POLICY: Cache ONLY static application shell assets.
 // NEVER cache /api/*, WebSocket traffic, auth tokens, CRM records, or call recordings.
 
-const CACHE_NAME = "myconnect-shell-v1";
+const CACHE_NAME = "myconnect-shell-v2";
 const SHELL_ASSETS = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.svg", "/icons/icon-512.svg"];
 
 self.addEventListener("install", (event) => {
@@ -25,8 +25,10 @@ self.addEventListener("fetch", (event) => {
 
   if (req.method !== "GET") return;
 
-  // Network-only for all API, auth, recordings, and non-same-origin requests
+  // Network-only for all API, auth, recordings, localhost dev assets, and non-same-origin requests
+  const isLocalDev = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (
+    isLocalDev ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/login")
@@ -34,19 +36,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first only for static Next.js build assets and PWA icons
+  // Network-first for static Next.js build assets and PWA icons
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((resp) => {
+      fetch(req)
+        .then((resp) => {
           if (resp.ok) {
             const copy = resp.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
           return resp;
-        });
-      })
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }

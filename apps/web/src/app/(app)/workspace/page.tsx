@@ -197,15 +197,15 @@ export default function CallingWorkspacePage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
+          <h1 className="text-xl font-bold tracking-tight text-[var(--foreground)] sm:text-2xl">
             Fitness Consultant Calling Desk
           </h1>
-          <p className="text-xs text-slate-500 sm:text-sm">
+          <p className="text-xs text-[var(--muted-foreground)] sm:text-sm">
             Phone-bridge workflow • Extension{" "}
-            <span className="font-mono-telemetry font-semibold text-slate-700">
+            <span className="font-mono-telemetry font-semibold text-[var(--text-body)]">
               {user?.extension || "Not Assigned"}
             </span>{" "}
             ({user?.phone_e164 || "No endpoint"})
@@ -253,8 +253,8 @@ export default function CallingWorkspacePage() {
                   {activeCall.status}
                 </Badge>
               </div>
-              <div className="font-mono-telemetry flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-                <Clock className="h-4 w-4 text-slate-400" />
+              <div className="font-mono-telemetry flex items-center gap-1.5 text-sm font-semibold text-[var(--foreground)]">
+                <Clock className="h-4 w-4 text-[var(--muted-foreground)]" />
                 {formatDuration(
                   activeCall.status === "completed" ? activeCall.duration_seconds : elapsedSec
                 )}
@@ -271,8 +271,8 @@ export default function CallingWorkspacePage() {
             {process.env.NEXT_PUBLIC_ENABLE_PRACTICE_CONTROLS === "true" &&
               activeCall.provider === "simulator" &&
               ["queued", "ringing", "connected"].includes(activeCall.status) && (
-                <div className="flex flex-wrap gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3">
-                  <span className="w-full text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
+                  <span className="w-full text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
                     Practice Call Controls
                   </span>
                   {activeCall.status === "ringing" && (
@@ -358,10 +358,10 @@ export default function CallingWorkspacePage() {
             {activeCall.status === "completed" && activeCall.disposition_status === "pending" && (
               <div
                 data-testid="disposition-panel"
-                className="space-y-4 rounded-md border border-blue-200 bg-blue-50/40 p-4"
+                className="space-y-4 rounded-xl border border-blue-200 bg-[var(--surface-subtle)] p-4"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-[var(--foreground)]">
                     Mandatory Post-Call Disposition
                   </h3>
                   <Badge variant="warning">Required before finishing</Badge>
@@ -369,7 +369,7 @@ export default function CallingWorkspacePage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label htmlFor="disposition-select" className="text-xs font-medium text-slate-700">
+                    <label htmlFor="disposition-select" className="text-xs font-medium text-[var(--text-body)]">
                       Call Disposition
                     </label>
                     <Select
@@ -386,7 +386,7 @@ export default function CallingWorkspacePage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-zinc-700">
+                    <label className="text-xs font-medium text-[var(--text-body)]">
                       Customer Satisfaction Score (1–5)
                     </label>
                     <div className="flex gap-1.5" role="group" aria-label="Satisfaction Score">
@@ -396,10 +396,10 @@ export default function CallingWorkspacePage() {
                           type="button"
                           onClick={() => setSatisfactionScore(score)}
                           className={cn(
-                            "h-9 w-9 rounded-md border text-xs font-bold transition",
+                            "h-9 w-9 rounded-xl border text-xs font-bold transition",
                             satisfactionScore === score
-                              ? "border-red-600 bg-red-600 text-white"
-                              : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+                              ? "border-blue-600 bg-blue-600 text-white"
+                              : "border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-[var(--surface-subtle)]"
                           )}
                         >
                           {score}
@@ -411,7 +411,7 @@ export default function CallingWorkspacePage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label htmlFor="disp-summary" className="text-xs font-medium text-zinc-700">
+                    <label htmlFor="disp-summary" className="text-xs font-medium text-[var(--text-body)]">
                       Call Summary
                     </label>
                     <Textarea
@@ -424,7 +424,7 @@ export default function CallingWorkspacePage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label htmlFor="disp-notes" className="text-xs font-medium text-slate-700">
+                    <label htmlFor="disp-notes" className="text-xs font-medium text-[var(--text-body)]">
                       Additional Notes
                     </label>
                     <Textarea
@@ -437,13 +437,13 @@ export default function CallingWorkspacePage() {
                   </div>
                 </div>
 
-                <div className="space-y-3 rounded-md border border-slate-200 bg-white p-3">
-                  <label className="flex items-center gap-2 text-xs font-medium text-slate-800">
+                <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+                  <label className="flex items-center gap-2 text-xs font-medium text-[var(--foreground)]">
                     <input
                       type="checkbox"
                       checked={scheduleFollowUp}
                       onChange={(e) => setScheduleFollowUp(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                      className="h-4 w-4 rounded border-[var(--border-input)] text-blue-700"
                     />
                     Schedule follow-up reminder
                   </label>
@@ -451,7 +451,7 @@ export default function CallingWorkspacePage() {
                   {scheduleFollowUp && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <label htmlFor="fu-title" className="text-xs font-medium text-slate-600">
+                        <label htmlFor="fu-title" className="text-xs font-medium text-[var(--text-body)]">
                           Follow-up Title
                         </label>
                         <Input
@@ -461,7 +461,7 @@ export default function CallingWorkspacePage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="fu-due" className="text-xs font-medium text-slate-600">
+                        <label htmlFor="fu-due" className="text-xs font-medium text-[var(--text-body)]">
                           Due Date & Time
                         </label>
                         <Input
@@ -509,11 +509,11 @@ export default function CallingWorkspacePage() {
             {isLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-16 animate-pulse rounded bg-slate-100" />
+                  <div key={i} className="h-16 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
                 ))}
               </div>
             ) : leads.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500">
+              <p className="py-6 text-center text-xs text-[var(--muted-foreground)]">
                 No leads currently assigned to your queue.
               </p>
             ) : (
@@ -525,19 +525,19 @@ export default function CallingWorkspacePage() {
                     type="button"
                     onClick={() => setSelectedLeadId(lead.id)}
                     className={cn(
-                      "w-full rounded-md border p-3 text-left transition",
+                      "w-full rounded-xl border p-3.5 text-left transition",
                       isSelected
-                        ? "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
+                        ? "border-blue-600 bg-[var(--surface-muted)] ring-1 ring-blue-600"
+                        : "border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-muted)]"
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
+                      <span className="text-sm font-semibold text-[var(--foreground)]">
                         {lead.customer_name}
                       </span>
                       <Badge variant={statusToBadgeVariant(lead.status)}>{lead.status}</Badge>
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                    <div className="mt-1 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                       <span className="font-mono-telemetry">{lead.customer_phone_e164}</span>
                       <span className="uppercase">{lead.priority}</span>
                     </div>
@@ -570,25 +570,25 @@ export default function CallingWorkspacePage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-md border border-slate-100 bg-slate-50 p-3">
-                    <div className="text-[11px] uppercase text-slate-500">Customer Phone</div>
-                    <div className="font-mono-telemetry mt-0.5 text-base font-semibold text-slate-900">
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5">
+                    <div className="text-[11px] uppercase text-[var(--muted-foreground)]">Customer Phone</div>
+                    <div className="font-mono-telemetry mt-0.5 text-base font-semibold text-[var(--foreground)]">
                       {selectedLead.customer_phone_e164}
                     </div>
                   </div>
-                  <div className="rounded-md border border-slate-100 bg-slate-50 p-3">
-                    <div className="text-[11px] uppercase text-slate-500">Lead Status & Source</div>
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5">
+                    <div className="text-[11px] uppercase text-[var(--muted-foreground)]">Lead Status & Source</div>
                     <div className="mt-1 flex items-center gap-2">
                       <Badge variant={statusToBadgeVariant(selectedLead.status)}>
                         {selectedLead.status}
                       </Badge>
-                      <span className="text-xs text-slate-600">{selectedLead.source}</span>
+                      <span className="text-xs text-[var(--text-body)]">{selectedLead.source}</span>
                     </div>
                   </div>
                 </div>
 
                 {selectedLead.notes && (
-                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 text-xs text-[var(--text-body)]">
                     {selectedLead.notes}
                   </div>
                 )}
@@ -609,7 +609,7 @@ export default function CallingWorkspacePage() {
             </Card>
           ) : (
             <Card>
-              <CardContent className="py-10 text-center text-sm text-slate-500">
+              <CardContent className="py-10 text-center text-sm text-[var(--muted-foreground)]">
                 Select a lead from your queue to start calling.
               </CardContent>
             </Card>
@@ -625,13 +625,13 @@ export default function CallingWorkspacePage() {
               {(recentCalls?.items || []).slice(0, 5).map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs"
                 >
                   <div>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-[var(--foreground)]">
                       {c.customer_name || c.to_e164}
                     </span>
-                    <span className="ml-2 text-slate-500">{formatUtcToLocal(c.created_at)}</span>
+                    <span className="ml-2 text-[var(--muted-foreground)]">{formatUtcToLocal(c.created_at)}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant={statusToBadgeVariant(c.status)}>{c.status}</Badge>

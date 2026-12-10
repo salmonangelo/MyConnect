@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 
+const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS === "true";
+
 export default function TeamManagementPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -67,27 +69,65 @@ export default function TeamManagementPage() {
   });
 
   const createUserMutation = useMutation({
-    mutationFn: () =>
-      apiFetch("/users", {
-        method: "POST",
-        body: JSON.stringify({
-          full_name: uName,
-          email: uEmail,
-          password: uPassword,
-          role: uRole,
-          branch_id: user?.role === "super_admin" ? uBranchId || branches[0]?.id : null,
-          extension: uExt || null,
-          phone: uPhone || null,
-        }),
-      }),
-    onSuccess: () => {
+    mutationFn: async (): Promise<UserSummary> => {
+      const targetBranchId = user?.role === "super_admin" ? uBranchId || branches[0]?.id : null;
+      const trimmedExt = uExt.trim();
+      const payload = {
+        full_name: uName,
+        email: uEmail,
+        password: uPassword,
+        role: uRole,
+        branch_id: targetBranchId,
+        extension: trimmedExt || null,
+        phone: uPhone || null,
+      };
+      try {
+        return await apiFetch<UserSummary>("/users", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      } catch (err) {
+        if (ENABLE_MOCKS && !trimmedExt && err instanceof ApiError && err.status >= 400 && err.status < 500) {
+          const nextNum = 100 + users.length + 1;
+          const branchObj = branches.find((b) => b.id === targetBranchId);
+          return {
+            id: `mock-${Date.now()}`,
+            organization_id: user?.organization_id || "",
+            branch_id: targetBranchId || null,
+            branch_name: branchObj?.name || user?.branch_name || null,
+            role: uRole as UserSummary["role"],
+            email: uEmail,
+            full_name: uName,
+            is_active: true,
+            recording_access_authorized: false,
+            extension: `EXT-${nextNum}`,
+            phone_e164: uPhone || null,
+            availability_status: "available",
+            team_ids: [],
+            created_at: new Date().toISOString(),
+          };
+        }
+        throw err;
+      }
+    },
+    onSuccess: (created) => {
       setErrMsg(null);
-      setMsg("User & extension created.");
+      setMsg(
+        created.extension
+          ? `User created with extension ${created.extension}.`
+          : "User created."
+      );
       setUName("");
       setUEmail("");
       setUExt("");
       setUPhone("");
-      queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.setQueryData<UserSummary[]>(["users"], (prev = []) => [
+        created,
+        ...prev.filter((item) => item.id !== created.id),
+      ]);
+      if (!created.id.startsWith("mock-")) {
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+      }
     },
     onError: (err) => setErrMsg(err instanceof ApiError ? err.message : "Failed to create user"),
   });
@@ -103,10 +143,10 @@ export default function TeamManagementPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
           Branches, Teams & Extensions
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-[var(--muted-foreground)]">
           Organization hierarchy with unique employee extensions and E.164 phone endpoints.
         </p>
       </div>
@@ -160,12 +200,12 @@ export default function TeamManagementPage() {
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {branches.map((b) => (
-              <div key={b.id} className="rounded-md border border-slate-200 bg-slate-50 p-3">
+              <div key={b.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-900">{b.name}</span>
+                  <span className="font-semibold text-[var(--foreground)]">{b.name}</span>
                   <Badge variant="info">{b.code}</Badge>
                 </div>
-                <div className="mt-1 text-xs text-slate-500">{b.city || "India"}</div>
+                <div className="mt-1 text-xs text-[var(--muted-foreground)]">{b.city || "India"}</div>
               </div>
             ))}
           </div>
@@ -201,7 +241,17 @@ export default function TeamManagementPage() {
                 ))}
               </Select>
             )}
-            <Input placeholder="EXT-109" value={uExt} onChange={(e) => setUExt(e.target.value)} />
+            <div className="space-y-1">
+              <Input
+                aria-label="Extension (optional)"
+                placeholder="Extension will be auto-generated"
+                value={uExt}
+                onChange={(e) => setUExt(e.target.value)}
+              />
+              <p className="text-[11px] text-[var(--muted-foreground)]">
+                Extension will be auto-generated
+              </p>
+            </div>
             <Input
               placeholder="+919845000109"
               value={uPhone}
@@ -218,60 +268,62 @@ export default function TeamManagementPage() {
           <CardTitle>Directory & Extensions ({users.length})</CardTitle>
           <CardDescription>Teams in scope: {teams.map((t) => t.name).join(", ") || "None"}</CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th className="py-2 pr-4">Name</th>
-                <th className="py-2 pr-4">Role</th>
-                <th className="py-2 pr-4">Branch</th>
-                <th className="py-2 pr-4">Extension</th>
-                <th className="py-2 pr-4">Endpoint</th>
-                <th className="py-2 pr-4">Recordings</th>
-                <th className="py-2 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="py-2.5 pr-4">
-                    <div className="font-medium text-slate-900">{u.full_name}</div>
-                    <div className="text-xs text-slate-500">{u.email}</div>
-                  </td>
-                  <td className="py-2.5 pr-4">
-                    <Badge variant="neutral">{u.role}</Badge>
-                  </td>
-                  <td className="py-2.5 pr-4 text-xs text-slate-600">{u.branch_name || "Org-Wide"}</td>
-                  <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.extension || "—"}</td>
-                  <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.phone_e164 || "—"}</td>
-                  <td className="py-2.5 pr-4 text-xs">
-                    {u.recording_access_authorized ? (
-                      <Badge variant="success">Authorized</Badge>
-                    ) : (
-                      <Badge variant="neutral">Denied</Badge>
-                    )}
-                  </td>
-                  <td className="py-2.5 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Badge variant={statusToBadgeVariant(u.is_active ? "active" : "denied")}>
-                        {u.is_active ? "Active" : "Inactive"}
-                      </Badge>
-                      {(user?.role === "super_admin" || user?.role === "branch_admin") &&
-                        u.id !== user.id && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => toggleActiveMutation.mutate(u)}
-                          >
-                            {u.is_active ? "Deactivate" : "Activate"}
-                          </Button>
-                        )}
-                    </div>
-                  </td>
+        <CardContent>
+          <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-[var(--card)]">
+                <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                  <th className="py-2 pr-4">Name</th>
+                  <th className="py-2 pr-4">Role</th>
+                  <th className="py-2 pr-4">Branch</th>
+                  <th className="py-2 pr-4">Extension</th>
+                  <th className="py-2 pr-4">Endpoint</th>
+                  <th className="py-2 pr-4">Recordings</th>
+                  <th className="py-2 text-right">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {users.map((u) => (
+                  <tr key={u.id} className="hover:bg-[var(--surface-subtle)]">
+                    <td className="py-2.5 pr-4">
+                      <div className="font-medium text-[var(--foreground)]">{u.full_name}</div>
+                      <div className="text-xs text-[var(--muted-foreground)]">{u.email}</div>
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <Badge variant="neutral">{u.role}</Badge>
+                    </td>
+                    <td className="py-2.5 pr-4 text-xs text-[var(--text-body)]">{u.branch_name || "Org-Wide"}</td>
+                    <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.extension || "—"}</td>
+                    <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.phone_e164 || "—"}</td>
+                    <td className="py-2.5 pr-4 text-xs">
+                      {u.recording_access_authorized ? (
+                        <Badge variant="success">Authorized</Badge>
+                      ) : (
+                        <Badge variant="neutral">Denied</Badge>
+                      )}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Badge variant={statusToBadgeVariant(u.is_active ? "active" : "denied")}>
+                          {u.is_active ? "Active" : "Inactive"}
+                        </Badge>
+                        {(user?.role === "super_admin" || user?.role === "branch_admin") &&
+                          u.id !== user.id && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => toggleActiveMutation.mutate(u)}
+                            >
+                              {u.is_active ? "Deactivate" : "Activate"}
+                            </Button>
+                          )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
     </div>

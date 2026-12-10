@@ -104,8 +104,8 @@ export default function TelephonyConfigPage() {
       <Card>
         <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
           <Lock className="h-8 w-8 text-red-600" />
-          <h2 className="text-base font-semibold text-slate-900">Access Denied</h2>
-          <p className="max-w-md text-xs text-slate-500">
+          <h2 className="text-base font-semibold text-[var(--foreground)]">Access Denied</h2>
+          <p className="max-w-md text-xs text-[var(--muted-foreground)]">
             Branches cannot configure telephony accounts or virtual numbers. Only Super Admin manages
             the centralized Exotel integration and the two organization-wide virtual numbers.
           </p>
@@ -118,10 +118,10 @@ export default function TelephonyConfigPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
             Central Telephony Configuration
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[var(--muted-foreground)]">
             Organization-wide Exotel credentials and the strict Two-Virtual-Number invariant.
           </p>
         </div>
@@ -143,7 +143,7 @@ export default function TelephonyConfigPage() {
       )}
 
       {isLoading ? (
-        <div className="h-64 animate-pulse rounded-lg border border-slate-200 bg-white" />
+        <div className="theme-card h-64 animate-pulse rounded-2xl border" />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Exact Two Numbers Card */}
@@ -163,7 +163,7 @@ export default function TelephonyConfigPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="incoming-num" className="text-xs font-medium text-slate-700">
+                <label htmlFor="incoming-num" className="text-xs font-medium text-[var(--text-body)]">
                   Central Incoming Virtual Number (E.164)
                 </label>
                 <Input
@@ -176,7 +176,7 @@ export default function TelephonyConfigPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="outgoing-num" className="text-xs font-medium text-slate-700">
+                <label htmlFor="outgoing-num" className="text-xs font-medium text-[var(--text-body)]">
                   Central Outgoing Virtual Number (E.164)
                 </label>
                 <Input
@@ -211,7 +211,7 @@ export default function TelephonyConfigPage() {
             <CardContent className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700">Provider Mode</label>
+                  <label className="text-xs font-medium text-[var(--text-body)]">Provider Mode</label>
                   <Select
                     value={providerType}
                     onChange={(e) => setProviderType(e.target.value as "simulator" | "exotel")}
@@ -221,7 +221,7 @@ export default function TelephonyConfigPage() {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700">Exotel Region</label>
+                  <label className="text-xs font-medium text-[var(--text-body)]">Exotel Region</label>
                   <Select
                     value={region}
                     onChange={(e) => setRegion(e.target.value as "in" | "sg")}
@@ -233,7 +233,7 @@ export default function TelephonyConfigPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">Exotel Account SID</label>
+                <label className="text-xs font-medium text-[var(--text-body)]">Exotel Account SID</label>
                 <Input
                   value={accountSid}
                   onChange={(e) => setAccountSid(e.target.value)}
@@ -243,7 +243,7 @@ export default function TelephonyConfigPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-body)]">
                     API Key ({config?.exotel_api_key_masked || "not set"})
                   </label>
                   <Input
@@ -254,7 +254,7 @@ export default function TelephonyConfigPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-[var(--text-body)]">
                     API Token ({config?.exotel_api_token_masked || "not set"})
                   </label>
                   <Input
@@ -267,7 +267,7 @@ export default function TelephonyConfigPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-[var(--text-body)]">
                   Webhook Secret Token ({config?.webhook_token_masked || "not set"})
                 </label>
                 <Input

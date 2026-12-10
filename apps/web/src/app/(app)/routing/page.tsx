@@ -116,10 +116,10 @@ export default function RoutingAndQueuePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
           Studio Routing, Load Caps &amp; Queue
         </h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-[var(--muted-foreground)]">
           Manage studio caller caps, consultant leave status, queued trial leads, and audited overrides.
         </p>
       </div>
@@ -140,7 +140,7 @@ export default function RoutingAndQueuePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-red-600" />
+            <Sliders className="h-4 w-4 text-blue-700" />
             Studio Default Caller Load Caps
           </CardTitle>
           <CardDescription>
@@ -149,12 +149,12 @@ export default function RoutingAndQueuePage() {
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {branches.map((b) => (
-            <div key={b.id} className="rounded-md border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+            <div key={b.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-zinc-900">{b.name}</span>
+                <span className="text-sm font-semibold text-[var(--foreground)]">{b.name}</span>
                 {b.is_default_queue && <Badge variant="info">Default Queue</Badge>}
               </div>
-              <div className="text-xs text-zinc-500">
+              <div className="text-xs text-[var(--muted-foreground)]">
                 Code: {b.code} • Current Cap: {b.default_caller_load_cap ?? 25}
               </div>
               <div className="flex gap-2">
@@ -186,72 +186,74 @@ export default function RoutingAndQueuePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-red-600" />
+            <Users className="h-4 w-4 text-blue-700" />
             Fitness Consultant Workload &amp; Leave Status
           </CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
-                <th className="py-2 pr-3">Consultant</th>
-                <th className="py-2 pr-3">Studio</th>
-                <th className="py-2 pr-3">Workload / Cap</th>
-                <th className="py-2 pr-3">Leave Status</th>
-                <th className="py-2">Update Cap</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {callers.map((c) => {
-                const perf = analytics?.employee_performance.find((p) => p.user_id === c.id);
-                return (
-                  <tr key={c.id}>
-                    <td className="py-2.5 pr-3 font-medium text-zinc-900">
-                      {c.full_name}{" "}
-                      <span className="font-mono-telemetry text-xs text-zinc-500">{c.extension}</span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-xs text-zinc-600">{c.branch_name}</td>
-                    <td className="py-2.5 pr-3 font-mono-telemetry text-xs">
-                      {perf ? `${perf.total_workload} / ${perf.effective_load_cap}` : `— / ${c.max_load_cap ?? "Studio"}`}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <Button
-                        size="sm"
-                        variant={c.is_on_leave ? "destructive" : "outline"}
-                        onClick={() =>
-                          callerCapMutation.mutate({ userId: c.id, isOnLeave: !c.is_on_leave })
-                        }
-                      >
-                        {c.is_on_leave ? "On Leave (Click to Return)" : "Available"}
-                      </Button>
-                    </td>
-                    <td className="py-2.5 flex gap-2">
-                      <Input
-                        type="number"
-                        min={1}
-                        max={500}
-                        placeholder={String(c.max_load_cap ?? "")}
-                        value={callerCaps[c.id] ?? ""}
-                        onChange={(e) => setCallerCaps((p) => ({ ...p, [c.id]: e.target.value }))}
-                        className="h-8 w-24 text-xs"
-                      />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          const raw = callerCaps[c.id];
-                          if (!raw) return;
-                          callerCapMutation.mutate({ userId: c.id, maxLoadCap: Number(raw) });
-                        }}
-                      >
-                        Set
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <CardContent>
+          <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-[var(--card)]">
+                <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                  <th className="py-2 pr-3">Consultant</th>
+                  <th className="py-2 pr-3">Studio</th>
+                  <th className="py-2 pr-3">Workload / Cap</th>
+                  <th className="py-2 pr-3">Leave Status</th>
+                  <th className="py-2">Update Cap</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {callers.map((c) => {
+                  const perf = analytics?.employee_performance.find((p) => p.user_id === c.id);
+                  return (
+                    <tr key={c.id} className="hover:bg-[var(--surface-subtle)]">
+                      <td className="py-2.5 pr-3 font-medium text-[var(--foreground)]">
+                        {c.full_name}{" "}
+                        <span className="font-mono-telemetry text-xs text-[var(--muted-foreground)]">{c.extension}</span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs text-[var(--text-body)]">{c.branch_name}</td>
+                      <td className="py-2.5 pr-3 font-mono-telemetry text-xs">
+                        {perf ? `${perf.total_workload} / ${perf.effective_load_cap}` : `— / ${c.max_load_cap ?? "Studio"}`}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <Button
+                          size="sm"
+                          variant={c.is_on_leave ? "destructive" : "outline"}
+                          onClick={() =>
+                            callerCapMutation.mutate({ userId: c.id, isOnLeave: !c.is_on_leave })
+                          }
+                        >
+                          {c.is_on_leave ? "On Leave (Click to Return)" : "Available"}
+                        </Button>
+                      </td>
+                      <td className="py-2.5 flex gap-2">
+                        <Input
+                          type="number"
+                          min={1}
+                          max={500}
+                          placeholder={String(c.max_load_cap ?? "")}
+                          value={callerCaps[c.id] ?? ""}
+                          onChange={(e) => setCallerCaps((p) => ({ ...p, [c.id]: e.target.value }))}
+                          className="h-8 w-24 text-xs"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            const raw = callerCaps[c.id];
+                            if (!raw) return;
+                            callerCapMutation.mutate({ userId: c.id, maxLoadCap: Number(raw) });
+                          }}
+                        >
+                          Set
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
 
@@ -269,16 +271,16 @@ export default function RoutingAndQueuePage() {
           </CardHeader>
           <CardContent className="space-y-2 max-h-72 overflow-y-auto">
             {queuedLeads.length === 0 ? (
-              <p className="text-xs text-zinc-500">No leads currently waiting in queue.</p>
+              <p className="text-xs text-[var(--muted-foreground)]">No leads currently waiting in queue.</p>
             ) : (
               queuedLeads.map((l) => (
                 <div
                   key={l.id}
-                  className="flex items-center justify-between rounded-md border border-zinc-200 p-2.5 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs"
                 >
                   <div>
-                    <div className="font-semibold text-zinc-900">{l.customer_name}</div>
-                    <div className="text-zinc-500">
+                    <div className="font-semibold text-[var(--foreground)]">{l.customer_name}</div>
+                    <div className="text-[var(--muted-foreground)]">
                       {l.goal || l.customer_company} • {l.branch_name} • {l.assignment_status}
                     </div>
                   </div>
@@ -304,7 +306,7 @@ export default function RoutingAndQueuePage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1">
-              <label htmlFor="ovr-lead" className="text-xs font-medium text-zinc-700">
+              <label htmlFor="ovr-lead" className="text-xs font-medium text-[var(--text-body)]">
                 Select Lead
               </label>
               <Select
@@ -322,7 +324,7 @@ export default function RoutingAndQueuePage() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="ovr-user" className="text-xs font-medium text-zinc-700">
+              <label htmlFor="ovr-user" className="text-xs font-medium text-[var(--text-body)]">
                 Assign to Fitness Consultant
               </label>
               <Select
@@ -340,7 +342,7 @@ export default function RoutingAndQueuePage() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="ovr-reason" className="text-xs font-medium text-zinc-700">
+              <label htmlFor="ovr-reason" className="text-xs font-medium text-[var(--text-body)]">
                 Override Reason (Required for Audit Log)
               </label>
               <Input
