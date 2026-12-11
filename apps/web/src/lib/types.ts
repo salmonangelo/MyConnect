@@ -326,6 +326,7 @@ export interface AIAgentConfigSummary {
   text_enabled: boolean;
   browser_voice_enabled: boolean;
   exotel_voice_enabled: boolean;
+  tone_voice_enabled: boolean;
   default_language: string;
   tts_speaker: string;
   respect_business_hours: boolean;
@@ -354,6 +355,7 @@ export interface AISessionSummary {
   customer_id: string;
   assigned_user_id: string | null;
   call_id: string | null;
+  tone_call_id?: string | null;
   channel: string;
   direction: string;
   provider: string;
@@ -394,5 +396,20 @@ export interface AIVoiceTurnResult {
   tts_latency_ms: number;
   audio_base64: string;
   audio_mime_type: string;
+  idempotent_replay: boolean;
+}
+
+export interface ToneOutboundCallRequest {
+  lead_id: string;
+  number_id?: string | null;
+  language?: string | null;
+  idempotency_key?: string | null;
+}
+
+export interface ToneOutboundCallResponse {
+  session: AISessionDetail;
+  tone_call_id: string;
+  tone_status: string;
+  number_id: string;
   idempotent_replay: boolean;
 }
