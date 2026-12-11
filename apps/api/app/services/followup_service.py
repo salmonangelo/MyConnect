@@ -409,20 +409,23 @@ async def list_audit_logs(
         stmt = stmt.where(AuditLog.action == action)
     rows = (await db.execute(stmt.order_by(AuditLog.created_at.desc()).limit(200))).scalars().all()
 
+    actor_ids = {r.actor_user_id for r in rows if r.actor_user_id}
+    actor_names: dict[str, str] = {}
+    if actor_ids:
+        actor_rows = (
+            await db.execute(select(User.id, User.full_name).where(User.id.in_(actor_ids)))
+        ).all()
+        actor_names = {uid: name for uid, name in actor_rows}
+
     results: list[AuditLogResponse] = []
     for r in rows:
-        actor_name = None
-        if r.actor_user_id:
-            actor_name = (
-                await db.execute(select(User.full_name).where(User.id == r.actor_user_id))
-            ).scalar_one_or_none()
         results.append(
             AuditLogResponse(
                 id=r.id,
                 organization_id=r.organization_id,
                 branch_id=r.branch_id,
                 actor_user_id=r.actor_user_id,
-                actor_name=actor_name,
+                actor_name=actor_names.get(r.actor_user_id) if r.actor_user_id else None,
                 action=r.action,
                 resource_type=r.resource_type,
                 resource_id=r.resource_id,

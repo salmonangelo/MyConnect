@@ -1,6 +1,7 @@
+from collections import defaultdict
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ActorContext
@@ -83,137 +84,278 @@ async def get_analytics_summary(
 
     emp_rows = (await db.execute(u_stmt)).all()
 
-    # 2. Leads aggregation
-    lead_stmt = apply_tenant_scope(select(Lead), Lead, actor, owner_column="assigned_to_user_id")
+    # 2. Leads aggregation (SQL GROUP BY instead of loading all Lead rows)
+    lead_base = apply_tenant_scope(
+        select(
+            Lead.branch_id,
+            Lead.assigned_to_user_id,
+            Lead.status,
+            Lead.assignment_status,
+            Lead.goal,
+            func.count(Lead.id),
+        ),
+        Lead,
+        actor,
+        owner_column="assigned_to_user_id",
+    )
+    ttfc_stmt = apply_tenant_scope(
+        select(Lead.first_called_at, Lead.created_at),
+        Lead,
+        actor,
+        owner_column="assigned_to_user_id",
+    ).where(Lead.first_called_at.is_not(None))
     if actor.role == ROLE_SUPER_ADMIN and branch_id:
-        lead_stmt = lead_stmt.where(Lead.branch_id == branch_id)
+        lead_base = lead_base.where(Lead.branch_id == branch_id)
+        ttfc_stmt = ttfc_stmt.where(Lead.branch_id == branch_id)
     if df:
-        lead_stmt = lead_stmt.where(Lead.created_at >= df)
+        lead_base = lead_base.where(Lead.created_at >= df)
+        ttfc_stmt = ttfc_stmt.where(Lead.created_at >= df)
     if dt:
-        lead_stmt = lead_stmt.where(Lead.created_at <= dt)
-    leads = (await db.execute(lead_stmt)).scalars().all()
+        lead_base = lead_base.where(Lead.created_at <= dt)
+        ttfc_stmt = ttfc_stmt.where(Lead.created_at <= dt)
 
-    total_leads = len(leads)
-    converted_leads = sum(1 for l in leads if l.status in ("Converted", "Joined"))
-    # Conversion rate formula: converted / eligible leads (excluding Lost due to Invalid Number is documented; here Lost/Not Interested stay in eligible unless marked Lost from Invalid Number, or simply total_leads > 0)
+    lead_groups = (
+        await db.execute(
+            lead_base.group_by(
+                Lead.branch_id,
+                Lead.assigned_to_user_id,
+                Lead.status,
+                Lead.assignment_status,
+                Lead.goal,
+            )
+        )
+    ).all()
+    ttfc_rows = (await db.execute(ttfc_stmt)).all()
+
+    total_leads = 0
+    converted_leads = 0
+    funnel_counts: dict[str, int] = defaultdict(int)
+    goal_counts: dict[str, int] = defaultdict(int)
+    queued_unmatched_leads = 0
+    queued_at_cap_leads = 0
+    branch_leads_cnt: dict[str, int] = defaultdict(int)
+    branch_conv_cnt: dict[str, int] = defaultdict(int)
+    emp_leads_cnt: dict[str, int] = defaultdict(int)
+    emp_conv_cnt: dict[str, int] = defaultdict(int)
+    emp_open_leads_cnt: dict[str, int] = defaultdict(int)
+
+    for b_id, assignee_id, status, assign_status, goal, cnt in lead_groups:
+        total_leads += cnt
+        funnel_counts[status] += cnt
+        goal_counts[goal or "General Fitness"] += cnt
+        if assign_status == "queued_unmatched":
+            queued_unmatched_leads += cnt
+        elif assign_status == "queued_at_cap":
+            queued_at_cap_leads += cnt
+        is_conv = status in ("Converted", "Joined")
+        if is_conv:
+            converted_leads += cnt
+        if b_id:
+            branch_leads_cnt[b_id] += cnt
+            if is_conv:
+                branch_conv_cnt[b_id] += cnt
+        if assignee_id:
+            emp_leads_cnt[assignee_id] += cnt
+            if is_conv:
+                emp_conv_cnt[assignee_id] += cnt
+            if status not in CLOSED_LEAD_STATUSES:
+                emp_open_leads_cnt[assignee_id] += cnt
+
     eligible_leads = total_leads
     conversion_rate_pct = round((converted_leads / eligible_leads) * 100, 2) if eligible_leads else 0.0
-
-    funnel_counts: dict[str, int] = {}
-    for l in leads:
-        funnel_counts[l.status] = funnel_counts.get(l.status, 0) + 1
     lead_funnel = [FunnelItem(status=k, count=v) for k, v in funnel_counts.items()]
+    leads_by_goal = [GoalMetricItem(goal=k, count=v) for k, v in goal_counts.items()]
 
-    # 3. Calls aggregation (strictly separating total calls vs connected/answered calls)
-    call_stmt = apply_tenant_scope(select(Call), Call, actor, owner_column="employee_user_id")
+    ttfc_minutes: list[float] = []
+    for first_called_at, created_at in ttfc_rows:
+        if first_called_at and created_at:
+            fc = first_called_at.replace(tzinfo=UTC) if first_called_at.tzinfo is None else first_called_at
+            cr = created_at.replace(tzinfo=UTC) if created_at.tzinfo is None else created_at
+            ttfc_minutes.append(max(0.0, (fc - cr).total_seconds() / 60.0))
+    avg_time_to_first_call_minutes = (
+        round(sum(ttfc_minutes) / len(ttfc_minutes), 1) if ttfc_minutes else None
+    )
+
+    # 3. Calls aggregation (SQL GROUP BY, strictly separating total vs connected/answered calls)
+    call_stmt = apply_tenant_scope(
+        select(
+            Call.branch_id,
+            Call.employee_user_id,
+            Call.direction,
+            Call.status,
+            func.count(Call.id),
+            func.coalesce(func.sum(Call.duration_seconds), 0),
+        ),
+        Call,
+        actor,
+        owner_column="employee_user_id",
+    )
     if actor.role == ROLE_SUPER_ADMIN and branch_id:
         call_stmt = call_stmt.where(Call.branch_id == branch_id)
     if df:
         call_stmt = call_stmt.where(Call.created_at >= df)
     if dt:
         call_stmt = call_stmt.where(Call.created_at <= dt)
-    calls = (await db.execute(call_stmt)).scalars().all()
+    call_groups = (
+        await db.execute(
+            call_stmt.group_by(Call.branch_id, Call.employee_user_id, Call.direction, Call.status)
+        )
+    ).all()
 
-    total_calls = len(calls)
-    incoming_calls = sum(1 for c in calls if c.direction == "incoming")
-    outgoing_calls = sum(1 for c in calls if c.direction == "outgoing")
-    answered_calls = sum(1 for c in calls if c.status in ("connected", "completed"))
-    missed_calls = sum(1 for c in calls if c.status == "missed")
-    busy_calls = sum(1 for c in calls if c.status == "busy")
-    failed_calls = sum(1 for c in calls if c.status == "failed")
-    no_answer_calls = sum(1 for c in calls if c.status == "no_answer")
-    total_call_duration_seconds = sum(c.duration_seconds for c in calls)
+    total_calls = 0
+    incoming_calls = 0
+    outgoing_calls = 0
+    answered_calls = 0
+    missed_calls = 0
+    busy_calls = 0
+    failed_calls = 0
+    no_answer_calls = 0
+    total_call_duration_seconds = 0
+    branch_calls_cnt: dict[str, int] = defaultdict(int)
+    branch_conn_cnt: dict[str, int] = defaultdict(int)
+    branch_dur_sum: dict[str, int] = defaultdict(int)
+    emp_calls_cnt: dict[str, int] = defaultdict(int)
+    emp_conn_cnt: dict[str, int] = defaultdict(int)
+    emp_dur_sum: dict[str, int] = defaultdict(int)
 
-    # 4. Follow-ups aggregation
-    fu_stmt = apply_tenant_scope(select(FollowUp), FollowUp, actor, owner_column="assigned_to_user_id")
+    for b_id, emp_id, direction, status, cnt, dur in call_groups:
+        dur_int = int(dur or 0)
+        total_calls += cnt
+        total_call_duration_seconds += dur_int
+        if direction == "incoming":
+            incoming_calls += cnt
+        elif direction == "outgoing":
+            outgoing_calls += cnt
+        is_conn = status in ("connected", "completed")
+        if is_conn:
+            answered_calls += cnt
+        elif status == "missed":
+            missed_calls += cnt
+        elif status == "busy":
+            busy_calls += cnt
+        elif status == "failed":
+            failed_calls += cnt
+        elif status == "no_answer":
+            no_answer_calls += cnt
+        if b_id:
+            branch_calls_cnt[b_id] += cnt
+            branch_dur_sum[b_id] += dur_int
+            if is_conn:
+                branch_conn_cnt[b_id] += cnt
+        if emp_id:
+            emp_calls_cnt[emp_id] += cnt
+            emp_dur_sum[emp_id] += dur_int
+            if is_conn:
+                emp_conn_cnt[emp_id] += cnt
+
+    # 4. Follow-ups aggregation (SQL GROUP BY)
+    fu_stmt = apply_tenant_scope(
+        select(FollowUp.assigned_to_user_id, FollowUp.status, func.count(FollowUp.id)),
+        FollowUp,
+        actor,
+        owner_column="assigned_to_user_id",
+    )
     if actor.role == ROLE_SUPER_ADMIN and branch_id:
         fu_stmt = fu_stmt.where(FollowUp.branch_id == branch_id)
     if df:
         fu_stmt = fu_stmt.where(FollowUp.created_at >= df)
     if dt:
         fu_stmt = fu_stmt.where(FollowUp.created_at <= dt)
-    followups = (await db.execute(fu_stmt)).scalars().all()
+    fu_groups = (
+        await db.execute(fu_stmt.group_by(FollowUp.assigned_to_user_id, FollowUp.status))
+    ).all()
 
-    total_followups = len(followups)
-    completed_followups = sum(1 for f in followups if f.status == "Completed")
-    pending_followups = sum(1 for f in followups if f.status in ("Pending", "Due"))
-    overdue_followups = sum(1 for f in followups if f.status == "Overdue")
+    total_followups = 0
+    completed_followups = 0
+    pending_followups = 0
+    overdue_followups = 0
+    emp_pend_fu_cnt: dict[str, int] = defaultdict(int)
+    for assignee_id, status, cnt in fu_groups:
+        total_followups += cnt
+        if status == "Completed":
+            completed_followups += cnt
+        elif status in ("Pending", "Due"):
+            pending_followups += cnt
+        elif status == "Overdue":
+            overdue_followups += cnt
+        if assignee_id and status in OPEN_FOLLOWUP_STATUSES:
+            emp_pend_fu_cnt[assignee_id] += cnt
+
     followup_completion_rate_pct = (
         round((completed_followups / total_followups) * 100, 2) if total_followups else 0.0
     )
 
-    # 4b. Call Dispositions (CSAT) in scope
+    # 4b. Call Dispositions (CSAT) in scope (SQL GROUP BY)
     disp_stmt = apply_tenant_scope(
-        select(CallDisposition), CallDisposition, actor, owner_column="submitted_by_user_id"
-    )
+        select(
+            CallDisposition.branch_id,
+            CallDisposition.submitted_by_user_id,
+            func.count(CallDisposition.satisfaction_score),
+            func.coalesce(func.sum(CallDisposition.satisfaction_score), 0),
+        ),
+        CallDisposition,
+        actor,
+        owner_column="submitted_by_user_id",
+    ).where(CallDisposition.satisfaction_score.is_not(None))
     if actor.role == ROLE_SUPER_ADMIN and branch_id:
         disp_stmt = disp_stmt.where(CallDisposition.branch_id == branch_id)
     if df:
         disp_stmt = disp_stmt.where(CallDisposition.created_at >= df)
     if dt:
         disp_stmt = disp_stmt.where(CallDisposition.created_at <= dt)
-    dispositions = (await db.execute(disp_stmt)).scalars().all()
-    csat_scores = [d.satisfaction_score for d in dispositions if d.satisfaction_score is not None]
-    avg_csat_score = round(sum(csat_scores) / len(csat_scores), 2) if csat_scores else None
+    disp_groups = (
+        await db.execute(
+            disp_stmt.group_by(CallDisposition.branch_id, CallDisposition.submitted_by_user_id)
+        )
+    ).all()
 
-    # Time to first call & goal distribution
-    ttfc_minutes: list[float] = []
-    goal_counts: dict[str, int] = {}
-    queued_unmatched_leads = 0
-    queued_at_cap_leads = 0
-    for l in leads:
-        if l.assignment_status == "queued_unmatched":
-            queued_unmatched_leads += 1
-        elif l.assignment_status == "queued_at_cap":
-            queued_at_cap_leads += 1
-        g_key = l.goal or "General Fitness"
-        goal_counts[g_key] = goal_counts.get(g_key, 0) + 1
-        if l.first_called_at and l.created_at:
-            fc = l.first_called_at.replace(tzinfo=UTC) if l.first_called_at.tzinfo is None else l.first_called_at
-            cr = l.created_at.replace(tzinfo=UTC) if l.created_at.tzinfo is None else l.created_at
-            diff_min = max(0.0, (fc - cr).total_seconds() / 60.0)
-            ttfc_minutes.append(diff_min)
-    avg_time_to_first_call_minutes = (
-        round(sum(ttfc_minutes) / len(ttfc_minutes), 1) if ttfc_minutes else None
-    )
-    leads_by_goal = [GoalMetricItem(goal=k, count=v) for k, v in goal_counts.items()]
+    total_csat_cnt = 0
+    total_csat_sum = 0.0
+    branch_csat_cnt: dict[str, int] = defaultdict(int)
+    branch_csat_sum: dict[str, float] = defaultdict(float)
+    emp_csat_cnt: dict[str, int] = defaultdict(int)
+    emp_csat_sum: dict[str, float] = defaultdict(float)
+    for b_id, sub_id, cnt, score_sum in disp_groups:
+        s_val = float(score_sum or 0)
+        total_csat_cnt += cnt
+        total_csat_sum += s_val
+        if b_id:
+            branch_csat_cnt[b_id] += cnt
+            branch_csat_sum[b_id] += s_val
+        if sub_id:
+            emp_csat_cnt[sub_id] += cnt
+            emp_csat_sum[sub_id] += s_val
+
+    avg_csat_score = round(total_csat_sum / total_csat_cnt, 2) if total_csat_cnt else None
 
     # 5. Branch Comparison (Super Admin sees all branches; Branch Admin sees own branch; TL/Emp empty)
     branch_comparison: list[BranchMetricItem] = []
     if actor.role in (ROLE_SUPER_ADMIN, ROLE_BRANCH_ADMIN):
         for b in branches:
-            b_leads = [l for l in leads if l.branch_id == b.id]
-            b_conv = sum(1 for l in b_leads if l.status in ("Converted", "Joined"))
-            b_calls = [c for c in calls if c.branch_id == b.id]
-            b_conn = sum(1 for c in b_calls if c.status in ("connected", "completed"))
-            b_dur = sum(c.duration_seconds for c in b_calls)
-            b_scores = [d.satisfaction_score for d in dispositions if d.branch_id == b.id and d.satisfaction_score is not None]
+            b_leads_n = branch_leads_cnt[b.id]
+            b_conv_n = branch_conv_cnt[b.id]
+            b_csat_n = branch_csat_cnt[b.id]
             branch_comparison.append(
                 BranchMetricItem(
                     branch_id=b.id,
                     branch_name=b.name,
                     branch_code=b.code,
-                    total_leads=len(b_leads),
-                    converted_leads=b_conv,
-                    conversion_rate_pct=round((b_conv / len(b_leads)) * 100, 2) if b_leads else 0.0,
-                    total_calls=len(b_calls),
-                    connected_calls=b_conn,
-                    total_duration_seconds=b_dur,
-                    avg_csat_score=round(sum(b_scores) / len(b_scores), 2) if b_scores else None,
+                    total_leads=b_leads_n,
+                    converted_leads=b_conv_n,
+                    conversion_rate_pct=round((b_conv_n / b_leads_n) * 100, 2) if b_leads_n else 0.0,
+                    total_calls=branch_calls_cnt[b.id],
+                    connected_calls=branch_conn_cnt[b.id],
+                    total_duration_seconds=branch_dur_sum[b.id],
+                    avg_csat_score=round(branch_csat_sum[b.id] / b_csat_n, 2) if b_csat_n else None,
                 )
             )
 
     # 6. Employee Performance & Load Balance
     employee_performance: list[EmployeePerformanceItem] = []
     for u, emp_prof in emp_rows:
-        u_leads = [l for l in leads if l.assigned_to_user_id == u.id]
-        u_conv = sum(1 for l in u_leads if l.status in ("Converted", "Joined"))
-        u_open_leads = sum(1 for l in u_leads if l.status not in CLOSED_LEAD_STATUSES)
-        u_calls = [c for c in calls if c.employee_user_id == u.id]
-        u_conn = sum(1 for c in u_calls if c.status in ("connected", "completed"))
-        u_dur = sum(c.duration_seconds for c in u_calls)
-        u_pend_fu = sum(1 for f in followups if f.assigned_to_user_id == u.id and f.status in OPEN_FOLLOWUP_STATUSES)
-        u_scores = [d.satisfaction_score for d in dispositions if d.submitted_by_user_id == u.id and d.satisfaction_score is not None]
+        u_open_leads = emp_open_leads_cnt[u.id]
+        u_pend_fu = emp_pend_fu_cnt[u.id]
+        u_csat_n = emp_csat_cnt[u.id]
         b_obj = branch_map.get(u.branch_id or "")
         eff_cap = (
             emp_prof.max_load_cap
@@ -226,13 +368,13 @@ async def get_analytics_summary(
                 full_name=u.full_name,
                 extension=emp_prof.extension if emp_prof else None,
                 branch_name=b_obj.name if b_obj else None,
-                assigned_leads=len(u_leads),
-                converted_leads=u_conv,
-                total_calls=len(u_calls),
-                connected_calls=u_conn,
-                total_duration_seconds=u_dur,
+                assigned_leads=emp_leads_cnt[u.id],
+                converted_leads=emp_conv_cnt[u.id],
+                total_calls=emp_calls_cnt[u.id],
+                connected_calls=emp_conn_cnt[u.id],
+                total_duration_seconds=emp_dur_sum[u.id],
                 pending_followups=u_pend_fu,
-                avg_csat_score=round(sum(u_scores) / len(u_scores), 2) if u_scores else None,
+                avg_csat_score=round(emp_csat_sum[u.id] / u_csat_n, 2) if u_csat_n else None,
                 open_leads_load=u_open_leads,
                 total_workload=u_open_leads + u_pend_fu,
                 effective_load_cap=eff_cap,
