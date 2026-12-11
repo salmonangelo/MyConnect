@@ -12,7 +12,9 @@ from app.core.redis import get_async_redis
 from app.core.security import (
     create_access_token,
     generate_opaque_token,
+    hash_password,
     hash_refresh_token,
+    needs_password_rehash,
     verify_password,
 )
 from app.models.auth import EmployeeProfile, Role, User, UserSession
@@ -147,6 +149,9 @@ async def login_user(
         )
         await db.commit()
         raise UnauthorizedError("Invalid email or password")
+
+    if needs_password_rehash(user.password_hash):
+        user.password_hash = await hash_password(password)
 
     now = utc_now()
     family_id = new_uuid()
