@@ -6,6 +6,7 @@ from typing import Literal
 from app.core.errors import DomainError
 
 ChatRole = Literal["system", "user", "assistant"]
+ReasoningEffort = Literal["none", "low", "medium", "high", "max"]
 
 
 class AIProviderError(DomainError):
@@ -77,6 +78,7 @@ class AIChatRequest:
     model: str | None = None
     temperature: float = 0.3
     max_tokens: int = 512
+    reasoning_effort: ReasoningEffort | None = None
     request_id: str | None = None
 
 

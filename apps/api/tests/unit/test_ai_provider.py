@@ -387,3 +387,108 @@ async def test_mock_structured_trial_interest_detection() -> None:
     assert payload4["extraction"]["fitness_goal"] == "Strength Training"
     assert payload4["extraction"]["location_preference"] == "Adyar"
     assert payload4["extraction"]["preferred_time"] == "Evening"
+
+
+@pytest.mark.asyncio
+async def test_sarvam_finish_reason_length_with_null_content_raises_without_leaking_reasoning():
+    def _handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "id": "chat-len-1",
+                "model": "sarvam-105b",
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "reasoning_content": "PRIVATE_REASONING_TRACE_DO_NOT_LOG",
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 90, "completion_tokens": 512, "total_tokens": 602},
+            },
+        )
+
+    transport = httpx.MockTransport(_handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = SarvamAIProvider(
+            api_key="test-key",
+            base_url="https://api.sarvam.ai",
+            default_model="sarvam-105b",
+            timeout_seconds=10.0,
+            client=client,
+        )
+        with (
+            patch.object(sarvam_module.logger, "warning") as mock_warn,
+            pytest.raises(AIUpstreamServerError, match="finish_reason=length"),
+        ):
+            await provider.generate_chat_completion(
+                AIChatRequest(
+                    system_instruction="Be brief.",
+                    messages=[AIChatMessage(role="user", content="Hello")],
+                    max_tokens=512,
+                    request_id="req-len-1",
+                )
+            )
+
+    assert mock_warn.called
+    warn_str = str(mock_warn.call_args)
+    assert "sarvam_chat_incomplete_response" in warn_str
+    assert "PRIVATE_REASONING_TRACE_DO_NOT_LOG" not in warn_str
+    assert "test-key" not in warn_str
+
+
+@pytest.mark.asyncio
+async def test_sarvam_reasoning_followed_by_content_succeeds_and_forwards_reasoning_effort():
+    captured_payload: dict = {}
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured_payload.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "id": "chat-ok-1",
+                "model": "sarvam-105b",
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "role": "assistant",
+                            "content": "Sure! Which SlamFit branch suits you best?",
+                            "reasoning_content": "Short internal check",
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 80, "completion_tokens": 25, "total_tokens": 105},
+            },
+        )
+
+    transport = httpx.MockTransport(_handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = SarvamAIProvider(
+            api_key="test-key",
+            base_url="https://api.sarvam.ai",
+            default_model="sarvam-105b",
+            timeout_seconds=10.0,
+            client=client,
+        )
+        result = await provider.generate_chat_completion(
+            AIChatRequest(
+                system_instruction="Be concise.",
+                messages=[AIChatMessage(role="user", content="Hi, I want a gym trial")],
+                max_tokens=2048,
+                reasoning_effort="none",
+                request_id="req-ok-1",
+            )
+        )
+
+    assert captured_payload["max_tokens"] == 2048
+    assert captured_payload["reasoning_effort"] == "none"
+    assert result.content == "Sure! Which SlamFit branch suits you best?"
+    assert result.finish_reason == "stop"
+    assert result.usage.total_tokens == 105
+

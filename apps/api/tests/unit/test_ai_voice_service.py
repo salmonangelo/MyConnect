@@ -358,7 +358,7 @@ async def test_voice_api_endpoints_auth_guardrails_and_multipart_turn(voice_sqli
             cfg_resp = await client.put(
                 "/api/v1/ai/config",
                 headers=super_h,
-                json={"browser_voice_enabled": True, "tts_speaker": "anushka"},
+                json={"browser_voice_enabled": True, "tts_speaker": "shubh"},
             )
             assert cfg_resp.status_code == 200
             assert cfg_resp.json()["browser_voice_enabled"] is True

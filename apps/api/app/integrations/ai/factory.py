@@ -97,7 +97,7 @@ def get_tts_provider(
     if provider_name == "mock":
         return MockTTSProvider(
             default_model=model_override or settings.SARVAM_TTS_MODEL,
-            default_speaker=speaker_override or "anushka",
+            default_speaker=speaker_override or "shubh",
         )
 
     api_key = _resolve_sarvam_api_key(settings, api_key_override)
@@ -106,7 +106,7 @@ def get_tts_provider(
         api_key=api_key,
         base_url=settings.SARVAM_BASE_URL,
         default_model=model_override or settings.SARVAM_TTS_MODEL,
-        default_speaker=speaker_override or "anushka",
+        default_speaker=speaker_override or "shubh",
         timeout_seconds=timeout,
         client=http_client,
     )

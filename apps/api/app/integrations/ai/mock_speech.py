@@ -66,11 +66,11 @@ class MockSTTProvider(BaseSTTProvider):
     def __init__(
         self,
         *,
-        default_model: str = "saarika:v2",
+        default_model: str = "saaras:v3",
         canned_transcripts: Sequence[str] | None = None,
         failure_mode: MockFailureMode | None = None,
     ) -> None:
-        self.default_model = (default_model or "saarika:v2").strip()
+        self.default_model = (default_model or "saaras:v3").strip()
         self._canned_transcripts = (
             list(canned_transcripts) if canned_transcripts is not None else []
         )
@@ -110,12 +110,12 @@ class MockTTSProvider(BaseTTSProvider):
     def __init__(
         self,
         *,
-        default_model: str = "bulbul:v2",
-        default_speaker: str = "anushka",
+        default_model: str = "bulbul:v3",
+        default_speaker: str = "shubh",
         failure_mode: MockFailureMode | None = None,
     ) -> None:
-        self.default_model = (default_model or "bulbul:v2").strip()
-        self.default_speaker = (default_speaker or "anushka").strip()
+        self.default_model = (default_model or "bulbul:v3").strip()
+        self.default_speaker = (default_speaker or "shubh").strip()
         self._failure_mode: MockFailureMode | None = failure_mode
 
     def configure_failure(self, mode: MockFailureMode | None) -> None:

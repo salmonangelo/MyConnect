@@ -17,7 +17,7 @@ from app.models.organization import Organization
 from app.services.audit_service import write_audit_log
 from app.services.routing_service import CLOSED_LEAD_STATUSES
 
-VALID_AI_CHANNELS = frozenset({"text", "browser_voice", "exotel_voice"})
+VALID_AI_CHANNELS = frozenset({"text", "browser_voice", "exotel_voice", "tone_voice"})
 _EXCLUDED_ATTEMPT_STATUSES = frozenset({"blocked_dnc", "blocked_no_consent"})
 
 _IN_MEMORY_KILL_SWITCH: dict[str, bool] = {}
@@ -97,6 +97,7 @@ async def get_or_init_ai_config(db: AsyncSession, organization_id: str) -> AIAge
             text_enabled=True,
             browser_voice_enabled=False,
             exotel_voice_enabled=False,
+            tts_speaker="shubh",
             max_attempts_per_lead=settings.AI_DEFAULT_MAX_ATTEMPTS_PER_LEAD,
             cooldown_minutes=settings.AI_DEFAULT_COOLDOWN_MINUTES,
         )
@@ -325,6 +326,8 @@ def _is_channel_enabled(cfg: AIAgentConfig, channel: str) -> bool:
         return cfg.browser_voice_enabled
     if channel == "exotel_voice":
         return cfg.exotel_voice_enabled
+    if channel == "tone_voice":
+        return get_settings().TONE_VOICE_ENABLED and cfg.tone_voice_enabled
     return False
 
 
@@ -338,6 +341,7 @@ async def enforce_ai_call_eligibility(
     actor: ActorContext | None = None,
     now_utc: datetime | None = None,
     audit_on_block: bool = True,
+    exclude_session_id: str | None = None,
 ) -> EligibilityResult:
     """Run tenant-scoped kill-switch, channel, DNC, consent, business-hours, and cap checks."""
     if channel not in VALID_AI_CHANNELS:
@@ -430,15 +434,17 @@ async def enforce_ai_call_eligibility(
                 )
             )
 
+    attempt_filters = [
+        AICallSession.organization_id == organization_id,
+        AICallSession.lead_id == lead.id,
+        AICallSession.status.notin_(_EXCLUDED_ATTEMPT_STATUSES),
+    ]
+    if exclude_session_id:
+        attempt_filters.append(AICallSession.id != exclude_session_id)
+
     attempts = int(
         (
-            await db.execute(
-                select(func.count(AICallSession.id)).where(
-                    AICallSession.organization_id == organization_id,
-                    AICallSession.lead_id == lead.id,
-                    AICallSession.status.notin_(_EXCLUDED_ATTEMPT_STATUSES),
-                )
-            )
+            await db.execute(select(func.count(AICallSession.id)).where(*attempt_filters))
         ).scalar_one()
     )
     if attempts >= cfg.max_attempts_per_lead:
@@ -454,11 +460,7 @@ async def enforce_ai_call_eligibility(
         last_created = (
             await db.execute(
                 select(AICallSession.created_at)
-                .where(
-                    AICallSession.organization_id == organization_id,
-                    AICallSession.lead_id == lead.id,
-                    AICallSession.status.notin_(_EXCLUDED_ATTEMPT_STATUSES),
-                )
+                .where(*attempt_filters)
                 .order_by(AICallSession.created_at.desc())
                 .limit(1)
             )

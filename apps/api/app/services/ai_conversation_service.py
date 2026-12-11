@@ -2,7 +2,7 @@ import json
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select
@@ -136,6 +136,7 @@ def _serialize_session(s: AICallSession) -> AISessionResponse:
         customer_id=s.customer_id,
         assigned_user_id=s.assigned_user_id,
         call_id=s.call_id,
+        tone_call_id=s.tone_call_id,
         channel=s.channel,
         direction=s.direction,
         provider=s.provider,
@@ -463,6 +464,7 @@ def _build_system_instruction(
     voice_rule = (
         "\n6. Spoken mode: keep 'reply' warm, conversational, and brief (1-2 short spoken "
         "sentences without markdown or bullet lists)."
+        "\n7. Output ONLY the final JSON object directly without extra reasoning."
         if is_voice
         else ""
     )
@@ -1016,6 +1018,9 @@ async def _start_ai_session(
     greeting_tts_callback: (
         Callable[[str, str, AIAgentConfig], Awaitable[tuple[bytes, str, int]]] | None
     ) = None,
+    tone_number_id: str | None = None,
+    tone_idempotency_key: str | None = None,
+    auto_commit: bool = True,
 ) -> tuple[AISessionDetailResponse, bytes | None, str | None, int | None]:
     if "ai:sessions_run" not in actor.permissions:
         raise ForbiddenError("Missing required permission: ai:sessions_run")
@@ -1090,6 +1095,8 @@ async def _start_ai_session(
         language=language,
         turn_count=0,
         started_at=now,
+        tone_number_id=tone_number_id,
+        tone_idempotency_key=tone_idempotency_key,
     )
     db.add(session)
     await db.flush()
@@ -1152,21 +1159,24 @@ async def _start_ai_session(
             "provider": resolved_provider.provider_name,
         },
     )
-    await db.commit()
+    if auto_commit:
+        await db.commit()
 
-    await _publish_ws_safe(
-        organization_id=actor.organization_id,
-        branch_id=session.branch_id,
-        team_id=session.team_id,
-        user_id=session.assigned_user_id,
-        event_type="ai.session_started",
-        payload={
-            "session_id": session.id,
-            "lead_id": lead.id,
-            "status": session.status,
-            "channel": channel,
-        },
-    )
+        await _publish_ws_safe(
+            organization_id=actor.organization_id,
+            branch_id=session.branch_id,
+            team_id=session.team_id,
+            user_id=session.assigned_user_id,
+            event_type="ai.session_started",
+            payload={
+                "session_id": session.id,
+                "lead_id": lead.id,
+                "status": session.status,
+                "channel": channel,
+            },
+        )
+    else:
+        await db.flush()
 
     if payload.initial_message:
         await _process_ai_turn(
@@ -1646,6 +1656,7 @@ async def _process_ai_turn(
             chat_history.append(AIChatMessage(role=past.role, content=past.content_text))
     chat_history.append(AIChatMessage(role="user", content=clean_text))
 
+    is_voice_channel = session.channel != "text"
     resolved_provider = provider or get_ai_provider()
     try:
         ai_resp = await resolved_provider.generate_chat_completion(
@@ -1653,7 +1664,8 @@ async def _process_ai_turn(
                 system_instruction=system_instruction,
                 messages=chat_history,
                 temperature=0.3,
-                max_tokens=512,
+                max_tokens=2048 if is_voice_channel else 512,
+                reasoning_effort="none" if is_voice_channel else None,
                 request_id=session.id,
             )
         )
@@ -2014,4 +2026,59 @@ async def takeover_session(
             payload={"session_id": sid, "lead_id": lead.id, "taken_over_by": actor.user_id},
         )
 
+    return await get_session_detail(db, actor, session.id)
+
+
+async def close_abandoned_ai_session(
+    db: AsyncSession,
+    actor: ActorContext,
+    session_id: str,
+    *,
+    reason: str,
+    target_status: Literal["failed", "completed"] = "failed",
+) -> AISessionDetailResponse:
+    """Safely terminate an abandoned or failed active AI session with an audit trail."""
+    if "ai:sessions_run" not in actor.permissions and "ai:config_write" not in actor.permissions:
+        raise ForbiddenError("Missing required permission to close AI session")
+
+    session = await _get_session_in_scope(db, actor, session_id, for_update=True)
+    if session.status != "active":
+        raise ConflictError(f"AI session is already closed or handed over ({session.status})")
+
+    lead, customer = await get_lead_in_scope(db, actor, session.lead_id)
+    now = utc_now()
+    clean_reason = _sanitize_crm_text(reason, max_len=255) or "Session closed after failure"
+    session.status = target_status
+    session.ended_at = now
+    if not session.summary:
+        session.summary = clean_reason
+
+    db.add(
+        LeadActivity(
+            organization_id=actor.organization_id,
+            branch_id=lead.branch_id,
+            lead_id=lead.id,
+            customer_id=customer.id,
+            actor_user_id=actor.user_id,
+            activity_type=f"ai_session_{target_status}",
+            summary=f"Closed AI {session.channel} session ({clean_reason})"[:500],
+            metadata_json={
+                "session_id": session.id,
+                "status": target_status,
+                "reason": clean_reason,
+            },
+        )
+    )
+    await write_audit_log(
+        db,
+        organization_id=actor.organization_id,
+        branch_id=lead.branch_id,
+        actor_user_id=actor.user_id,
+        action=f"ai.session_{target_status}",
+        resource_type="ai_call_session",
+        resource_id=session.id,
+        ip_address=actor.ip_address,
+        metadata={"lead_id": lead.id, "channel": session.channel, "reason": clean_reason},
+    )
+    await db.commit()
     return await get_session_detail(db, actor, session.id)

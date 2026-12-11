@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AIChannel = Literal["text", "browser_voice", "exotel_voice"]
+AIChannel = Literal["text", "browser_voice", "exotel_voice", "tone_voice"]
 AISessionStatus = Literal[
     "active",
     "awaiting_human",
@@ -103,6 +103,7 @@ class AISessionResponse(BaseModel):
     customer_id: str
     assigned_user_id: str | None = None
     call_id: str | None = None
+    tone_call_id: str | None = None
     channel: str
     direction: str
     provider: str
@@ -169,6 +170,7 @@ class AIAgentConfigResponse(BaseModel):
     text_enabled: bool
     browser_voice_enabled: bool
     exotel_voice_enabled: bool
+    tone_voice_enabled: bool
     default_language: str
     tts_speaker: str
     respect_business_hours: bool
@@ -183,8 +185,26 @@ class AIAgentConfigUpdateRequest(BaseModel):
     text_enabled: bool | None = None
     browser_voice_enabled: bool | None = None
     exotel_voice_enabled: bool | None = None
+    tone_voice_enabled: bool | None = None
     default_language: str | None = Field(default=None, min_length=2, max_length=16)
     tts_speaker: str | None = Field(default=None, min_length=2, max_length=40)
     respect_business_hours: bool | None = None
     max_attempts_per_lead: int | None = Field(default=None, ge=1, le=20)
     cooldown_minutes: int | None = Field(default=None, ge=0, le=10080)
+
+
+class ToneOutboundCallRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lead_id: str = Field(min_length=1, max_length=64)
+    number_id: str | None = Field(default=None, min_length=1, max_length=128)
+    language: str | None = Field(default=None, min_length=2, max_length=16)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class ToneOutboundCallResponse(BaseModel):
+    session: AISessionDetailResponse
+    tone_call_id: str
+    tone_status: str
+    number_id: str
+    idempotent_replay: bool = False

@@ -82,6 +82,7 @@ def _make_config(
     text_enabled: bool = True,
     browser_voice_enabled: bool = False,
     exotel_voice_enabled: bool = False,
+    tone_voice_enabled: bool = False,
     respect_business_hours: bool = True,
     max_attempts_per_lead: int = 3,
     cooldown_minutes: int = 60,
@@ -94,6 +95,7 @@ def _make_config(
         text_enabled=text_enabled,
         browser_voice_enabled=browser_voice_enabled,
         exotel_voice_enabled=exotel_voice_enabled,
+        tone_voice_enabled=tone_voice_enabled,
         respect_business_hours=respect_business_hours,
         max_attempts_per_lead=max_attempts_per_lead,
         cooldown_minutes=cooldown_minutes,
@@ -334,6 +336,7 @@ async def test_enforce_ai_call_eligibility_blocks_and_allows():
         AI_AGENT_GLOBAL_ENABLED=True,
         AI_DEFAULT_MAX_ATTEMPTS_PER_LEAD=3,
         AI_DEFAULT_COOLDOWN_MINUTES=60,
+        TONE_VOICE_ENABLED=True,
     )
     with (
         patch.object(ai_guardrails, "get_settings", return_value=settings_ns),
@@ -411,3 +414,43 @@ async def test_enforce_ai_call_eligibility_blocks_and_allows():
             now_utc=midday_utc,
         )
         assert res.allowed is True
+
+        # 7. tone_voice channel flag is independent of exotel_voice_enabled
+        cfg_tone_only = _make_config(
+            is_enabled=True, exotel_voice_enabled=False, tone_voice_enabled=True
+        )
+        res_tone = await enforce_ai_call_eligibility(
+            _build_db(cfg_tone_only, attempts=0),
+            organization_id="org-1",
+            lead=_make_lead(consent_given=True),
+            customer=_make_customer(do_not_call=False),
+            channel="tone_voice",
+            now_utc=midday_utc,
+        )
+        assert res_tone.allowed is True
+
+        cfg_exotel_only = _make_config(
+            is_enabled=True, exotel_voice_enabled=True, tone_voice_enabled=False
+        )
+        with pytest.raises(AIGuardrailError) as exc_tone_off:
+            await enforce_ai_call_eligibility(
+                _build_db(cfg_exotel_only, attempts=0),
+                organization_id="org-1",
+                lead=_make_lead(consent_given=True),
+                customer=_make_customer(do_not_call=False),
+                channel="tone_voice",
+                now_utc=midday_utc,
+            )
+        assert exc_tone_off.value.code == "ai_channel_disabled"
+
+        settings_ns.TONE_VOICE_ENABLED = False
+        with pytest.raises(AIGuardrailError) as exc_tone_env_off:
+            await enforce_ai_call_eligibility(
+                _build_db(cfg_tone_only, attempts=0),
+                organization_id="org-1",
+                lead=_make_lead(consent_given=True),
+                customer=_make_customer(do_not_call=False),
+                channel="tone_voice",
+                now_utc=midday_utc,
+            )
+        assert exc_tone_env_off.value.code == "ai_channel_disabled"

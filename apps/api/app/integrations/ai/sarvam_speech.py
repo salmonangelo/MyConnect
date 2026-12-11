@@ -16,7 +16,7 @@ from app.integrations.ai.base import (
 )
 from app.integrations.ai.sarvam import (
     _DEFAULT_SARVAM_BASE_URL,
-    _extract_safe_error_code,
+    _extract_safe_error_info,
     _parse_retry_after,
     _validate_sarvam_base_url,
 )
@@ -31,9 +31,9 @@ from app.integrations.ai.speech_base import (
 
 logger = get_logger(__name__)
 
-_DEFAULT_SARVAM_STT_MODEL = "saarika:v2"
-_DEFAULT_SARVAM_TTS_MODEL = "bulbul:v2"
-_DEFAULT_SARVAM_TTS_SPEAKER = "anushka"
+_DEFAULT_SARVAM_STT_MODEL = "saaras:v3"
+_DEFAULT_SARVAM_TTS_MODEL = "bulbul:v3"
+_DEFAULT_SARVAM_TTS_SPEAKER = "shubh"
 _STT_PATH = "/speech-to-text"
 _TTS_PATH = "/text-to-speech"
 _MAX_TTS_CHARS = 2500
@@ -43,11 +43,12 @@ def _raise_speech_http_error(
     resp: httpx.Response, *, operation: str, model: str, latency_ms: int, request_id: str | None
 ) -> None:
     status = resp.status_code
-    err_code = _extract_safe_error_code(resp)
+    err_code, err_msg = _extract_safe_error_info(resp)
     logger.warning(
         f"sarvam_{operation}_http_error",
         status_code=status,
         error_code=err_code,
+        error_message=err_msg,
         model=model,
         latency_ms=latency_ms,
         request_id=request_id,
@@ -60,7 +61,9 @@ def _raise_speech_http_error(
             retry_after_seconds=_parse_retry_after(resp.headers),
         )
     if status in (400, 404, 422):
-        detail = f"Sarvam AI rejected {operation} request ({err_code or f'HTTP {status}'})"
+        code_part = err_code or f"HTTP {status}"
+        msg_part = f": {err_msg}" if err_msg else ""
+        detail = f"Sarvam AI rejected {operation} request ({code_part}){msg_part}"
         raise AIProviderError(detail, code="ai_invalid_request", status_code=502)
     raise AIUpstreamServerError(f"Sarvam AI {operation} upstream error (HTTP {status})")
 

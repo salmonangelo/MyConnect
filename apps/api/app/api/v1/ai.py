@@ -15,8 +15,10 @@ from app.schemas.ai_conversation import (
     AITakeoverRequest,
     AITurnResponse,
     AIVoiceTurnResponse,
+    ToneOutboundCallRequest,
+    ToneOutboundCallResponse,
 )
-from app.services import ai_conversation_service, ai_voice_service
+from app.services import ai_conversation_service, ai_voice_service, tone_ws_service
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -112,3 +114,12 @@ async def send_browser_voice_audio_turn(
         content_type=audio.content_type,
         idempotency_key=idempotency_key,
     )
+
+
+@router.post("/voice/tone/calls", response_model=ToneOutboundCallResponse, status_code=201)
+async def initiate_tone_ai_call(
+    payload: ToneOutboundCallRequest,
+    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await tone_ws_service.initiate_tone_outbound_call(db, actor, payload)
