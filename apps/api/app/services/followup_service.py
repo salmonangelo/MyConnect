@@ -22,13 +22,12 @@ from app.schemas.operations import (
 from app.services.crm_service import get_lead_in_scope
 
 
-async def _serialize_followup(db: AsyncSession, fu: FollowUp) -> FollowUpResponse:
-    cust = (
-        await db.execute(select(Customer.full_name, Customer.phone_e164).where(Customer.id == fu.customer_id))
-    ).first()
-    assignee = (
-        await db.execute(select(User.full_name).where(User.id == fu.assigned_to_user_id))
-    ).scalar_one_or_none()
+def _build_followup_response(
+    fu: FollowUp,
+    customer_name: str | None,
+    customer_phone_e164: str | None,
+    assigned_to_name: str | None,
+) -> FollowUpResponse:
     return FollowUpResponse(
         id=fu.id,
         organization_id=fu.organization_id,
@@ -36,10 +35,10 @@ async def _serialize_followup(db: AsyncSession, fu: FollowUp) -> FollowUpRespons
         team_id=fu.team_id,
         lead_id=fu.lead_id,
         customer_id=fu.customer_id,
-        customer_name=cust[0] if cust else None,
-        customer_phone_e164=cust[1] if cust else None,
+        customer_name=customer_name,
+        customer_phone_e164=customer_phone_e164,
         assigned_to_user_id=fu.assigned_to_user_id,
-        assigned_to_name=assignee,
+        assigned_to_name=assigned_to_name,
         created_by_user_id=fu.created_by_user_id,
         title=fu.title,
         notes=fu.notes,
@@ -51,6 +50,21 @@ async def _serialize_followup(db: AsyncSession, fu: FollowUp) -> FollowUpRespons
     )
 
 
+async def _serialize_followup(db: AsyncSession, fu: FollowUp) -> FollowUpResponse:
+    cust = (
+        await db.execute(select(Customer.full_name, Customer.phone_e164).where(Customer.id == fu.customer_id))
+    ).first()
+    assignee = (
+        await db.execute(select(User.full_name).where(User.id == fu.assigned_to_user_id))
+    ).scalar_one_or_none()
+    return _build_followup_response(
+        fu,
+        cust[0] if cust else None,
+        cust[1] if cust else None,
+        assignee,
+    )
+
+
 async def list_followups(
     db: AsyncSession,
     actor: ActorContext,
@@ -58,8 +72,13 @@ async def list_followups(
     status: str | None = None,
     branch_id: str | None = None,
 ) -> list[FollowUpResponse]:
+    stmt = (
+        select(FollowUp, Customer.full_name, Customer.phone_e164, User.full_name)
+        .outerjoin(Customer, FollowUp.customer_id == Customer.id)
+        .outerjoin(User, FollowUp.assigned_to_user_id == User.id)
+    )
     stmt = apply_tenant_scope(
-        select(FollowUp),
+        stmt,
         FollowUp,
         actor,
         owner_column="assigned_to_user_id",
@@ -69,8 +88,11 @@ async def list_followups(
     if status:
         stmt = stmt.where(FollowUp.status == status)
 
-    rows = (await db.execute(stmt.order_by(FollowUp.due_at.asc()).limit(200))).scalars().all()
-    return [await _serialize_followup(db, r) for r in rows]
+    rows = (await db.execute(stmt.order_by(FollowUp.due_at.asc()).limit(200))).all()
+    return [
+        _build_followup_response(fu, cust_name, cust_phone, assignee_name)
+        for fu, cust_name, cust_phone, assignee_name in rows
+    ]
 
 
 async def create_followup(

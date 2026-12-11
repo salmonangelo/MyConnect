@@ -286,24 +286,31 @@ async def list_teams(db: AsyncSession, actor: ActorContext) -> list[TeamResponse
             return []
         stmt = stmt.where(Team.id.in_(actor.team_ids))
     teams = (await db.execute(stmt.order_by(Team.name.asc()))).scalars().all()
+    if not teams:
+        return []
 
-    results: list[TeamResponse] = []
-    for t in teams:
-        members = (
-            await db.execute(select(TeamMember.user_id).where(TeamMember.team_id == t.id))
-        ).scalars().all()
-        results.append(
-            TeamResponse(
-                id=t.id,
-                organization_id=t.organization_id,
-                branch_id=t.branch_id,
-                leader_user_id=t.leader_user_id,
-                name=t.name,
-                is_active=t.is_active,
-                member_user_ids=list(members),
-            )
+    team_ids = [t.id for t in teams]
+    member_rows = (
+        await db.execute(
+            select(TeamMember.team_id, TeamMember.user_id).where(TeamMember.team_id.in_(team_ids))
         )
-    return results
+    ).all()
+    members_by_team: dict[str, list[str]] = {}
+    for tid, uid in member_rows:
+        members_by_team.setdefault(tid, []).append(uid)
+
+    return [
+        TeamResponse(
+            id=t.id,
+            organization_id=t.organization_id,
+            branch_id=t.branch_id,
+            leader_user_id=t.leader_user_id,
+            name=t.name,
+            is_active=t.is_active,
+            member_user_ids=members_by_team.get(t.id, []),
+        )
+        for t in teams
+    ]
 
 
 async def create_team(db: AsyncSession, actor: ActorContext, payload: TeamCreate) -> TeamResponse:
@@ -563,8 +570,10 @@ async def list_users(
     db: AsyncSession, actor: ActorContext, branch_id: str | None = None
 ) -> list[UserSummaryResponse]:
     stmt = (
-        select(User, Role.name)
+        select(User, Role.name, Branch.name, EmployeeProfile)
         .join(Role, User.role_id == Role.id)
+        .outerjoin(Branch, User.branch_id == Branch.id)
+        .outerjoin(EmployeeProfile, EmployeeProfile.user_id == User.id)
         .where(User.organization_id == actor.organization_id)
     )
     if actor.role == ROLE_SUPER_ADMIN:
@@ -587,7 +596,40 @@ async def list_users(
         stmt = stmt.where(User.id == actor.user_id)
 
     rows = (await db.execute(stmt.order_by(User.created_at.desc()))).all()
-    return [await _serialize_user(db, u, role_name) for u, role_name in rows]
+    if not rows:
+        return []
+
+    user_ids = [u.id for u, _, _, _ in rows]
+    tm_rows = (
+        await db.execute(
+            select(TeamMember.user_id, TeamMember.team_id).where(TeamMember.user_id.in_(user_ids))
+        )
+    ).all()
+    teams_by_user: dict[str, list[str]] = {}
+    for uid, tid in tm_rows:
+        teams_by_user.setdefault(uid, []).append(tid)
+
+    return [
+        UserSummaryResponse(
+            id=u.id,
+            organization_id=u.organization_id,
+            branch_id=u.branch_id,
+            branch_name=branch_name,
+            role=role_name,
+            email=u.email,
+            full_name=u.full_name,
+            is_active=u.is_active,
+            recording_access_authorized=u.recording_access_authorized,
+            extension=emp.extension if emp else None,
+            phone_e164=emp.phone_e164 if emp else None,
+            availability_status=emp.availability_status if emp else None,
+            is_on_leave=emp.is_on_leave if emp else False,
+            max_load_cap=emp.max_load_cap if emp else None,
+            team_ids=teams_by_user.get(u.id, []),
+            created_at=u.created_at,
+        )
+        for u, role_name, branch_name, emp in rows
+    ]
 
 
 async def create_user(db: AsyncSession, actor: ActorContext, payload: UserCreate) -> UserSummaryResponse:

@@ -383,29 +383,13 @@ def _publish_call_event_safe(
     return _do()
 
 
-async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
-    cust_name = None
-    if call.customer_id:
-        cust_name = (
-            await db.execute(select(Customer.full_name).where(Customer.id == call.customer_id))
-        ).scalar_one_or_none()
-    emp_name = None
-    if call.employee_user_id:
-        emp_name = (
-            await db.execute(select(User.full_name).where(User.id == call.employee_user_id))
-        ).scalar_one_or_none()
-    rec_exists = (
-        await db.execute(
-            select(CallRecording.id).where(
-                CallRecording.call_id == call.id,
-                CallRecording.availability_status == "available",
-            )
-        )
-    ).scalar_one_or_none() is not None
-    disp = (
-        await db.execute(select(CallDisposition).where(CallDisposition.call_id == call.id))
-    ).scalar_one_or_none()
-
+def _build_call_response(
+    call: Call,
+    cust_name: str | None,
+    emp_name: str | None,
+    rec_exists: bool,
+    disp: CallDisposition | None,
+) -> CallResponse:
     return CallResponse(
         id=call.id,
         organization_id=call.organization_id,
@@ -445,6 +429,32 @@ async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
         ),
         created_at=call.created_at,
     )
+
+
+async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
+    cust_name = None
+    if call.customer_id:
+        cust_name = (
+            await db.execute(select(Customer.full_name).where(Customer.id == call.customer_id))
+        ).scalar_one_or_none()
+    emp_name = None
+    if call.employee_user_id:
+        emp_name = (
+            await db.execute(select(User.full_name).where(User.id == call.employee_user_id))
+        ).scalar_one_or_none()
+    rec_exists = (
+        await db.execute(
+            select(CallRecording.id).where(
+                CallRecording.call_id == call.id,
+                CallRecording.availability_status == "available",
+            )
+        )
+    ).scalar_one_or_none() is not None
+    disp = (
+        await db.execute(select(CallDisposition).where(CallDisposition.call_id == call.id))
+    ).scalar_one_or_none()
+
+    return _build_call_response(call, cust_name, emp_name, rec_exists, disp)
 
 
 async def initiate_outgoing_call(
@@ -1019,26 +1029,43 @@ async def list_calls(
     page: int = 1,
     page_size: int = 25,
 ) -> PaginatedCallsResponse:
-    stmt = apply_tenant_scope(
+    base_stmt = apply_tenant_scope(
         select(Call),
         Call,
         actor,
         owner_column="employee_user_id",
     )
     if branch_id and actor.role == ROLE_SUPER_ADMIN:
-        stmt = stmt.where(Call.branch_id == branch_id)
+        base_stmt = base_stmt.where(Call.branch_id == branch_id)
     if direction:
-        stmt = stmt.where(Call.direction == direction)
+        base_stmt = base_stmt.where(Call.direction == direction)
     if status:
-        stmt = stmt.where(Call.status == status)
+        base_stmt = base_stmt.where(Call.status == status)
 
-    total = int((await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one())
-    rows = (
-        await db.execute(
-            stmt.order_by(Call.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
+    total = int((await db.execute(select(func.count()).select_from(base_stmt.subquery()))).scalar_one())
+    data_stmt = (
+        base_stmt.add_columns(
+            Customer.full_name,
+            User.full_name,
+            CallRecording.id,
+            CallDisposition,
         )
-    ).scalars().all()
-    items = [await _serialize_call(db, c) for c in rows]
+        .outerjoin(Customer, Call.customer_id == Customer.id)
+        .outerjoin(User, Call.employee_user_id == User.id)
+        .outerjoin(
+            CallRecording,
+            (CallRecording.call_id == Call.id) & (CallRecording.availability_status == "available"),
+        )
+        .outerjoin(CallDisposition, CallDisposition.call_id == Call.id)
+        .order_by(Call.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = (await db.execute(data_stmt)).all()
+    items = [
+        _build_call_response(call, cust_name, emp_name, rec_id is not None, disp)
+        for call, cust_name, emp_name, rec_id, disp in rows
+    ]
     return PaginatedCallsResponse(items=items, total=total, page=page, page_size=page_size)
 
 
