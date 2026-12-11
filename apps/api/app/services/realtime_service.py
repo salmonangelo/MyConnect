@@ -13,7 +13,7 @@ from app.core.permissions import (
     ROLE_SUPER_ADMIN,
     ROLE_TEAM_LEADER,
 )
-from app.core.redis import get_async_redis, get_sync_redis
+from app.core.redis import get_async_pubsub_redis, get_async_redis, get_sync_redis
 from app.models.base import new_uuid, utc_now
 
 logger = get_logger(__name__)
@@ -244,7 +244,7 @@ class ScopedWebSocketManager:
     async def _run_pubsub_loop(self) -> None:
         while True:
             try:
-                redis = get_async_redis()
+                redis = get_async_pubsub_redis()
                 pubsub = redis.pubsub()
                 await pubsub.psubscribe(f"{_channel_prefix()}:*")
                 async for message in pubsub.listen():

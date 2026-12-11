@@ -8,6 +8,7 @@ from app.core.security import (
     create_access_token,
     decode_access_token,
     hash_password,
+    needs_password_rehash,
     verify_password,
 )
 
@@ -18,6 +19,19 @@ async def test_argon2id_hashing_and_verification():
     assert hashed.startswith("$argon2id$")
     assert await verify_password("StrongPass@2026", hashed) is True
     assert await verify_password("WrongPass", hashed) is False
+    assert needs_password_rehash(hashed) is False
+
+
+@pytest.mark.asyncio
+async def test_legacy_argon2id_hash_verifies_and_flags_rehash():
+    from argon2 import PasswordHasher
+
+    legacy_hasher = PasswordHasher(
+        time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, salt_len=16
+    )
+    legacy_hash = legacy_hasher.hash("DemoPass@123!")
+    assert await verify_password("DemoPass@123!", legacy_hash) is True
+    assert needs_password_rehash(legacy_hash) is True
 
 
 def test_aes_gcm_tenant_aad_binding():

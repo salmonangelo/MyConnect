@@ -30,16 +30,12 @@ from app.services.audit_service import write_audit_log
 from app.services.csv_security import sanitize_import_text
 
 
-async def _serialize_lead(db: AsyncSession, lead: Lead, customer: Customer) -> LeadResponse:
-    branch_name = (
-        await db.execute(select(Branch.name).where(Branch.id == lead.branch_id))
-    ).scalar_one_or_none()
-    assigned_name = None
-    if lead.assigned_to_user_id:
-        assigned_name = (
-            await db.execute(select(User.full_name).where(User.id == lead.assigned_to_user_id))
-        ).scalar_one_or_none()
-
+def _build_lead_response(
+    lead: Lead,
+    customer: Customer,
+    branch_name: str | None,
+    assigned_name: str | None,
+) -> LeadResponse:
     return LeadResponse(
         id=lead.id,
         organization_id=lead.organization_id,
@@ -74,6 +70,19 @@ async def _serialize_lead(db: AsyncSession, lead: Lead, customer: Customer) -> L
     )
 
 
+async def _serialize_lead(db: AsyncSession, lead: Lead, customer: Customer) -> LeadResponse:
+    branch_name = (
+        await db.execute(select(Branch.name).where(Branch.id == lead.branch_id))
+    ).scalar_one_or_none()
+    assigned_name = None
+    if lead.assigned_to_user_id:
+        assigned_name = (
+            await db.execute(select(User.full_name).where(User.id == lead.assigned_to_user_id))
+        ).scalar_one_or_none()
+
+    return _build_lead_response(lead, customer, branch_name, assigned_name)
+
+
 async def list_leads(
     db: AsyncSession,
     actor: ActorContext,
@@ -86,23 +95,23 @@ async def list_leads(
     page: int = 1,
     page_size: int = 25,
 ) -> PaginatedLeadsResponse:
-    stmt = (
+    base_stmt = (
         select(Lead, Customer)
         .join(Customer, Lead.customer_id == Customer.id)
     )
-    stmt = apply_tenant_scope(stmt, Lead, actor, owner_column="assigned_to_user_id")
+    base_stmt = apply_tenant_scope(base_stmt, Lead, actor, owner_column="assigned_to_user_id")
 
     if branch_id and actor.role == ROLE_SUPER_ADMIN:
-        stmt = stmt.where(Lead.branch_id == branch_id)
+        base_stmt = base_stmt.where(Lead.branch_id == branch_id)
     if status:
-        stmt = stmt.where(Lead.status == status)
+        base_stmt = base_stmt.where(Lead.status == status)
     if priority:
-        stmt = stmt.where(Lead.priority == priority)
+        base_stmt = base_stmt.where(Lead.priority == priority)
     if assigned_to_user_id and actor.role != ROLE_EMPLOYEE:
-        stmt = stmt.where(Lead.assigned_to_user_id == assigned_to_user_id)
+        base_stmt = base_stmt.where(Lead.assigned_to_user_id == assigned_to_user_id)
     if search:
         like_q = f"%{search.strip()}%"
-        stmt = stmt.where(
+        base_stmt = base_stmt.where(
             or_(
                 Customer.full_name.ilike(like_q),
                 Customer.phone_e164.ilike(like_q),
@@ -111,16 +120,22 @@ async def list_leads(
             )
         )
 
-    count_stmt = select(func.count()).select_from(stmt.subquery())
+    count_stmt = select(func.count()).select_from(base_stmt.subquery())
     total = int((await db.execute(count_stmt)).scalar_one())
 
-    stmt = (
-        stmt.order_by(Lead.updated_at.desc())
+    data_stmt = (
+        base_stmt.add_columns(Branch.name, User.full_name)
+        .outerjoin(Branch, Lead.branch_id == Branch.id)
+        .outerjoin(User, Lead.assigned_to_user_id == User.id)
+        .order_by(Lead.updated_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
-    rows = (await db.execute(stmt)).all()
-    items = [await _serialize_lead(db, lead, cust) for lead, cust in rows]
+    rows = (await db.execute(data_stmt)).all()
+    items = [
+        _build_lead_response(lead, cust, branch_name, assigned_name)
+        for lead, cust, branch_name, assigned_name in rows
+    ]
     return PaginatedLeadsResponse(items=items, total=total, page=page, page_size=page_size)
 
 

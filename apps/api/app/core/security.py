@@ -13,10 +13,11 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from app.core.config import get_settings
 from app.core.errors import UnauthorizedError
 
+# OWASP Argon2id minimum (19 MiB, t=2, p=1) for low-CPU/free-tier responsiveness
 _password_hasher = PasswordHasher(
-    time_cost=3,
-    memory_cost=65536,
-    parallelism=4,
+    time_cost=2,
+    memory_cost=19456,
+    parallelism=1,
     hash_len=32,
     salt_len=16,
 )
@@ -41,6 +42,13 @@ async def verify_password(plain_password: str, password_hash: str) -> bool:
 
     async with _argon2_semaphore:
         return await anyio.to_thread.run_sync(_verify)
+
+
+def needs_password_rehash(password_hash: str) -> bool:
+    try:
+        return _password_hasher.check_needs_rehash(password_hash)
+    except InvalidHashError:
+        return False
 
 
 def hash_refresh_token(raw_token: str) -> str:

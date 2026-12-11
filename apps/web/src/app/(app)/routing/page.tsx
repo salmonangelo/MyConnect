@@ -37,7 +37,7 @@ export default function RoutingAndQueuePage() {
 
   const { data: leadsPage } = useQuery({
     queryKey: ["leads", "routing-queue"],
-    queryFn: () => apiFetch<PaginatedLeads>("/leads?page=1&page_size=100"),
+    queryFn: () => apiFetch<PaginatedLeads>("/leads?page=1&page_size=25"),
     enabled: Boolean(user),
   });
 
