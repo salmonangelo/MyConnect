@@ -35,3 +35,7 @@ local_recordings/
 *.db-wal
 .DS_Store
 Thumbs.db
+
+# output clips
+output_clips/
+output
