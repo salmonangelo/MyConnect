@@ -319,3 +319,71 @@ async def test_sarvam_missing_key_and_error_handling_without_secret_leak():
     assert secret_key not in serialized_logs
     assert sensitive_prompt not in serialized_logs
     assert "+919876543210" not in serialized_logs
+
+
+@pytest.mark.asyncio
+async def test_mock_structured_trial_interest_detection() -> None:
+    from app.integrations.ai.base import AIChatMessage, AIChatRequest
+    from app.integrations.ai.mock import STRUCTURED_JSON_MARKER, MockAIProvider
+
+    provider = MockAIProvider()
+    sys_prompt = f"{STRUCTURED_JSON_MARKER}\nQualify fitness lead without guessing."
+
+    async def ask(messages: list[AIChatMessage]) -> dict:
+        resp = await provider.generate_chat_completion(
+            AIChatRequest(
+                system_instruction=sys_prompt,
+                messages=messages,
+                temperature=0.0,
+                max_tokens=300,
+            )
+        )
+        return json.loads(resp.content)
+
+    # 1. Generic "yes" after a non-trial assistant prompt must NOT confirm trial interest
+    payload1 = await ask(
+        [
+            AIChatMessage(role="user", content="Hi, I want weight loss coaching in Kilpauk."),
+            AIChatMessage(
+                role="assistant",
+                content="Great! What time of day would you prefer to visit or train?",
+            ),
+            AIChatMessage(role="user", content="Yes, evening works for me"),
+        ]
+    )
+    assert payload1["extraction"]["trial_interest"] is None
+    assert payload1["extraction"]["fitness_goal"] == "Weight Loss"
+    assert payload1["extraction"]["location_preference"] == "Kilpauk"
+    assert payload1["extraction"]["preferred_time"] == "Evening"
+
+    # 2. Asking about trials must NOT count as confirmed trial_interest
+    payload2 = await ask(
+        [
+            AIChatMessage(role="user", content="Do you offer a free trial?"),
+        ]
+    )
+    assert payload2["extraction"]["trial_interest"] is None
+
+    # 3. Explicit trial booking intent sets trial_interest=True
+    payload3 = await ask(
+        [
+            AIChatMessage(role="user", content="Yes, I would like to book a trial"),
+        ]
+    )
+    assert payload3["extraction"]["trial_interest"] is True
+
+    # 4. Affirmative reply immediately following an explicit assistant trial invitation
+    payload4 = await ask(
+        [
+            AIChatMessage(role="user", content="Looking for strength training in Adyar."),
+            AIChatMessage(
+                role="assistant",
+                content="Would you like to book a complimentary trial session?",
+            ),
+            AIChatMessage(role="user", content="Yes, evening works for me"),
+        ]
+    )
+    assert payload4["extraction"]["trial_interest"] is True
+    assert payload4["extraction"]["fitness_goal"] == "Strength Training"
+    assert payload4["extraction"]["location_preference"] == "Adyar"
+    assert payload4["extraction"]["preferred_time"] == "Evening"

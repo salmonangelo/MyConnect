@@ -265,6 +265,8 @@ async def set_customer_dnc(
 ) -> Customer:
     if customer.organization_id != organization_id:
         raise ForbiddenError("Cross-organization customer DNC modification denied")
+    if actor is None and not do_not_call:
+        raise ForbiddenError("System workflow cannot clear Do-Not-Call status")
     if actor is not None:
         if actor.organization_id != organization_id:
             raise ForbiddenError("Cross-organization actor DNC modification denied")
