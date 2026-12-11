@@ -52,6 +52,18 @@ class Settings(BaseSettings):
     EXOTEL_ALLOWED_IPS: str = ""
     RATE_LIMIT_LOGIN_PER_MIN: int = 30
 
+    # AI Lead-Calling Agent & Sarvam AI settings
+    AI_AGENT_GLOBAL_ENABLED: bool = True
+    AI_PROVIDER: str = "mock"
+    AI_REQUEST_TIMEOUT: float = 15.0
+    SARVAM_API_KEY: str = ""
+    SARVAM_BASE_URL: str = "https://api.sarvam.ai"
+    SARVAM_CHAT_MODEL: str = "sarvam-105b"
+    SARVAM_STT_MODEL: str = "saarika:v2"
+    SARVAM_TTS_MODEL: str = "bulbul:v2"
+    AI_DEFAULT_MAX_ATTEMPTS_PER_LEAD: int = 3
+    AI_DEFAULT_COOLDOWN_MINUTES: int = 60
+
     @field_validator("CORS_ORIGINS")
     @classmethod
     def _clean_cors(cls, v: str) -> str:

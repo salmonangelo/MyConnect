@@ -30,6 +30,9 @@ class CustomerResponse(BaseModel):
     company: str | None = None
     city: str | None = None
     notes: str | None = None
+    do_not_call: bool = False
+    dnc_reason: str | None = None
+    dnc_marked_at: datetime | None = None
     created_at: datetime
 
 
@@ -108,6 +111,7 @@ class LeadResponse(BaseModel):
     assignment_status: str = "assigned"
     consent_given: bool = False
     consent_at: datetime | None = None
+    do_not_call: bool = False
     first_called_at: datetime | None = None
     notes: str | None = None
     last_contacted_at: datetime | None = None

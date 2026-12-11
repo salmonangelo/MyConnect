@@ -39,6 +39,13 @@ PERMISSIONS_CATALOG: Final[dict[str, str]] = {
     "analytics:read": "Read role-scoped analytics",
     "analytics:export": "Export CSV analytics and leads",
     "audit_logs:read": "Read organization audit logs",
+    "ai:config_read": "Read AI lead-calling agent configuration",
+    "ai:config_write": "Modify AI lead-calling agent configuration",
+    "ai:kill_switch": "Toggle organization or global AI agent kill switch",
+    "ai:sessions_read": "Read AI lead-calling sessions and transcripts in scope",
+    "ai:sessions_run": "Start or interact with AI lead-calling sessions in scope",
+    "ai:takeover": "Take over an active AI session for human handling",
+    "customers:dnc_write": "Mark or unmark Do-Not-Call status on customers in scope",
 }
 
 ROLE_PERMISSION_MAP: Final[dict[str, tuple[str, ...]]] = {
@@ -64,6 +71,11 @@ ROLE_PERMISSION_MAP: Final[dict[str, tuple[str, ...]]] = {
         "followups:manage",
         "analytics:read",
         "analytics:export",
+        "ai:config_read",
+        "ai:sessions_read",
+        "ai:sessions_run",
+        "ai:takeover",
+        "customers:dnc_write",
     ),
     ROLE_TEAM_LEADER: (
         "org:read",
@@ -81,6 +93,10 @@ ROLE_PERMISSION_MAP: Final[dict[str, tuple[str, ...]]] = {
         "followups:manage",
         "analytics:read",
         "analytics:export",
+        "ai:sessions_read",
+        "ai:sessions_run",
+        "ai:takeover",
+        "customers:dnc_write",
     ),
     ROLE_EMPLOYEE: (
         "org:read",
@@ -93,5 +109,9 @@ ROLE_PERMISSION_MAP: Final[dict[str, tuple[str, ...]]] = {
         "followups:read",
         "followups:manage",
         "analytics:read",
+        "ai:sessions_read",
+        "ai:sessions_run",
+        "ai:takeover",
+        "customers:dnc_write",
     ),
 }

@@ -9,6 +9,7 @@ from app.core.crypto import encrypt_secret
 from app.core.database import AsyncSessionLocal
 from app.core.permissions import PERMISSIONS_CATALOG, ROLE_PERMISSION_MAP
 from app.core.security import hash_password_sync
+from app.models.ai import AIAgentConfig
 from app.models.auth import EmployeeProfile, Permission, Role, RolePermission, User
 from app.models.base import new_uuid, utc_now
 from app.models.crm import Customer, Lead, LeadActivity
@@ -108,6 +109,20 @@ async def seed_demo_data(db: AsyncSession) -> None:
         await db.execute(select(Organization).where(Organization.slug == "slam-fitness"))
     ).scalar_one_or_none()
     if existing_org:
+        existing_ai_cfg = (
+            await db.execute(
+                select(AIAgentConfig).where(AIAgentConfig.organization_id == existing_org.id)
+            )
+        ).scalar_one_or_none()
+        if not existing_ai_cfg:
+            db.add(
+                AIAgentConfig(
+                    organization_id=existing_org.id,
+                    is_enabled=False,
+                    kill_switch_active=False,
+                    text_enabled=True,
+                )
+            )
         await db.commit()
         return
 
@@ -123,6 +138,15 @@ async def seed_demo_data(db: AsyncSession) -> None:
     )
     db.add(org)
     await db.flush()
+
+    db.add(
+        AIAgentConfig(
+            organization_id=org.id,
+            is_enabled=False,
+            kill_switch_active=False,
+            text_enabled=True,
+        )
+    )
 
     # Chennai Studios: Kilpauk Head Office + 2 placeholder Chennai studios
     branches_spec = [

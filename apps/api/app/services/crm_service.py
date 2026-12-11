@@ -64,6 +64,7 @@ async def _serialize_lead(db: AsyncSession, lead: Lead, customer: Customer) -> L
         assignment_status=lead.assignment_status,
         consent_given=lead.consent_given,
         consent_at=lead.consent_at,
+        do_not_call=customer.do_not_call,
         first_called_at=lead.first_called_at,
         notes=lead.notes,
         last_contacted_at=lead.last_contacted_at,
@@ -425,6 +426,9 @@ async def list_customers(
             company=c.company,
             city=c.city,
             notes=c.notes,
+            do_not_call=c.do_not_call,
+            dnc_reason=c.dnc_reason,
+            dnc_marked_at=c.dnc_marked_at,
             created_at=c.created_at,
         )
         for c in rows
@@ -543,6 +547,9 @@ async def get_customer_detail(
             company=cust.company,
             city=cust.city,
             notes=cust.notes,
+            do_not_call=cust.do_not_call,
+            dnc_reason=cust.dnc_reason,
+            dnc_marked_at=cust.dnc_marked_at,
             created_at=cust.created_at,
         ),
         leads=lead_responses,

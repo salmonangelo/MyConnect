@@ -1,3 +1,4 @@
+from app.models.ai import AIAgentConfig, AICallSession, AIMessage
 from app.models.auth import (
     EmployeeProfile,
     Permission,
@@ -47,4 +48,7 @@ __all__ = [
     "ImportError",
     "Notification",
     "AuditLog",
+    "AIAgentConfig",
+    "AICallSession",
+    "AIMessage",
 ]

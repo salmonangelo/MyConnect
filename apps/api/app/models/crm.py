@@ -1,6 +1,17 @@
 from datetime import datetime
 
-from sqlalchemy import CHAR, JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CHAR,
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UTCDateTime, UUIDPrimaryKeyMixin, utc_now
@@ -23,6 +34,12 @@ class Customer(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     company: Mapped[str | None] = mapped_column(String(160), nullable=True)
     city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    do_not_call: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    dnc_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    dnc_marked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    dnc_marked_by_user_id: Mapped[str | None] = mapped_column(
+        CHAR(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
     leads: Mapped[list["Lead"]] = relationship(back_populates="customer", lazy="raise")
 
