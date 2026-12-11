@@ -24,6 +24,17 @@ def set_async_redis(client: AsyncRedis | None) -> None:
     _async_redis = client
 
 
+def get_async_pubsub_redis() -> AsyncRedis:
+    """Dedicated async Redis client with no read timeout for long-lived pubsub.listen()."""
+    settings = get_settings()
+    return AsyncRedis.from_url(
+        settings.REDIS_URL,
+        decode_responses=True,
+        socket_connect_timeout=2.0,
+        socket_timeout=None,
+    )
+
+
 def get_sync_redis() -> SyncRedis:
     settings = get_settings()
     return SyncRedis.from_url(settings.REDIS_URL, decode_responses=True)
