@@ -88,7 +88,9 @@ class AIMessageResponse(BaseModel):
     session_id: str
     role: str
     content_text: str
+    stt_latency_ms: int | None = None
     llm_latency_ms: int | None = None
+    tts_latency_ms: int | None = None
     created_at: datetime
 
 
@@ -128,3 +130,61 @@ class AITurnResponse(BaseModel):
     assistant_message: AIMessageResponse
     extraction: AILeadExtraction
     idempotent_replay: bool = False
+
+
+class AIBrowserVoiceSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lead_id: str = Field(min_length=1, max_length=64)
+    language: str | None = Field(default=None, min_length=2, max_length=16)
+
+
+class AIBrowserVoiceSessionResponse(BaseModel):
+    session: AISessionDetailResponse
+    greeting_text: str
+    audio_base64: str
+    audio_mime_type: str = "audio/wav"
+    tts_latency_ms: int = 0
+
+
+class AIVoiceTurnResponse(BaseModel):
+    session: AISessionResponse
+    user_message: AIMessageResponse
+    assistant_message: AIMessageResponse
+    extraction: AILeadExtraction
+    transcript: str
+    stt_latency_ms: int = 0
+    llm_latency_ms: int = 0
+    tts_latency_ms: int = 0
+    audio_base64: str
+    audio_mime_type: str = "audio/wav"
+    idempotent_replay: bool = False
+
+
+class AIAgentConfigResponse(BaseModel):
+    id: str
+    organization_id: str
+    is_enabled: bool
+    kill_switch_active: bool
+    text_enabled: bool
+    browser_voice_enabled: bool
+    exotel_voice_enabled: bool
+    default_language: str
+    tts_speaker: str
+    respect_business_hours: bool
+    max_attempts_per_lead: int
+    cooldown_minutes: int
+
+
+class AIAgentConfigUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_enabled: bool | None = None
+    text_enabled: bool | None = None
+    browser_voice_enabled: bool | None = None
+    exotel_voice_enabled: bool | None = None
+    default_language: str | None = Field(default=None, min_length=2, max_length=16)
+    tts_speaker: str | None = Field(default=None, min_length=2, max_length=40)
+    respect_business_hours: bool | None = None
+    max_attempts_per_lead: int | None = Field(default=None, ge=1, le=20)
+    cooldown_minutes: int | None = Field(default=None, ge=0, le=10080)

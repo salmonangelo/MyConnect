@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -18,7 +19,7 @@ from app.integrations.ai import (
     get_ai_provider,
 )
 from app.integrations.ai.mock import STRUCTURED_JSON_MARKER
-from app.models.ai import AICallSession, AIMessage
+from app.models.ai import AIAgentConfig, AICallSession, AIMessage
 from app.models.auth import EmployeeProfile, Role, User
 from app.models.base import utc_now
 from app.models.crm import Customer, Lead, LeadActivity
@@ -26,6 +27,7 @@ from app.models.operations import FollowUp, Notification
 from app.models.organization import Branch, Organization, Team, TeamMember
 from app.repositories.scope import apply_tenant_scope
 from app.schemas.ai_conversation import (
+    AIChannel,
     AILeadExtraction,
     AIMessageResponse,
     AIModelStructuredOutput,
@@ -159,7 +161,9 @@ def _serialize_message(m: AIMessage) -> AIMessageResponse:
         session_id=m.session_id,
         role=m.role,
         content_text=m.content_text,
+        stt_latency_ms=m.stt_latency_ms,
         llm_latency_ms=m.llm_latency_ms,
+        tts_latency_ms=m.tts_latency_ms,
         created_at=m.created_at,
     )
 
@@ -443,6 +447,7 @@ def _build_system_instruction(
     customer: Customer,
     existing_ext: AILeadExtraction,
     prompt_override: str | None,
+    is_voice: bool = False,
 ) -> str:
     known_facts = {
         "customer_name": customer.full_name,
@@ -455,6 +460,12 @@ def _build_system_instruction(
     if prompt_override and prompt_override.strip():
         safe_override = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", prompt_override).strip()
         override_section = f"\nOrganization guidance: {safe_override[:_MAX_PROMPT_OVERRIDE_CHARS]}"
+    voice_rule = (
+        "\n6. Spoken mode: keep 'reply' warm, conversational, and brief (1-2 short spoken "
+        "sentences without markdown or bullet lists)."
+        if is_voice
+        else ""
+    )
 
     return (
         f"{STRUCTURED_JSON_MARKER}\n"
@@ -471,7 +482,7 @@ def _build_system_instruction(
         "preferred_days, budget, location_preference, trial_interest, intent, "
         "qualification_status, missing_information, next_recommended_action, requires_human, "
         "escalation_reason). Use null for unknown fields."
-        f"{override_section}\n"
+        f"{voice_rule}{override_section}\n"
         f"Known CRM context: {json.dumps(known_facts)}"
     )
 
@@ -995,13 +1006,19 @@ async def _ensure_handoff_assignment_and_followup(
     )
 
 
-async def start_text_session(
+async def _start_ai_session(
     db: AsyncSession,
     actor: ActorContext,
     payload: AISessionCreateRequest,
     *,
+    channel: AIChannel = "text",
     provider: BaseAIProvider | None = None,
-) -> AISessionDetailResponse:
+    greeting_tts_callback: (
+        Callable[[str, str, AIAgentConfig], Awaitable[tuple[bytes, str, int]]] | None
+    ) = None,
+) -> tuple[AISessionDetailResponse, bytes | None, str | None, int | None]:
+    if "ai:sessions_run" not in actor.permissions:
+        raise ForbiddenError("Missing required permission: ai:sessions_run")
     if payload.initial_message is not None:
         _sanitize_user_message(payload.initial_message)
 
@@ -1018,14 +1035,14 @@ async def start_text_session(
             .where(
                 AICallSession.organization_id == actor.organization_id,
                 AICallSession.lead_id == lead.id,
-                AICallSession.channel == "text",
+                AICallSession.channel == channel,
                 AICallSession.status == "active",
             )
             .limit(1)
         )
     ).scalar_one_or_none()
     if existing_active:
-        raise ConflictError("An active AI text session already exists for this lead")
+        raise ConflictError(f"An active AI {channel} session already exists for this lead")
 
     try:
         eligibility = await enforce_ai_call_eligibility(
@@ -1033,7 +1050,7 @@ async def start_text_session(
             organization_id=actor.organization_id,
             lead=lead,
             customer=customer,
-            channel="text",
+            channel=channel,
             actor=actor,
         )
     except AIGuardrailError:
@@ -1066,7 +1083,7 @@ async def start_text_session(
         customer_id=customer.id,
         assigned_user_id=lead.assigned_to_user_id or actor.user_id,
         call_id=None,
-        channel="text",
+        channel=channel,
         direction="outbound",
         provider=resolved_provider.provider_name,
         status="active",
@@ -1086,11 +1103,25 @@ async def start_text_session(
         f"Hi {first_name}, thanks for connecting with {org_name}! "
         f"I can help answer your questions and schedule a visit. {location_prompt}"
     )
+
+    greeting_audio: bytes | None = None
+    greeting_mime: str | None = None
+    greeting_tts_ms: int | None = None
+    if greeting_tts_callback is not None:
+        try:
+            greeting_audio, greeting_mime, greeting_tts_ms = await greeting_tts_callback(
+                greeting, language, eligibility.config
+            )
+        except Exception:
+            await db.rollback()
+            raise
+
     greeting_msg = AIMessage(
         organization_id=actor.organization_id,
         session_id=session.id,
         role="assistant",
         content_text=greeting,
+        tts_latency_ms=greeting_tts_ms,
         metadata_json={"greeting": True},
     )
     db.add(greeting_msg)
@@ -1101,8 +1132,8 @@ async def start_text_session(
             lead_id=lead.id,
             customer_id=customer.id,
             actor_user_id=actor.user_id,
-            activity_type="ai_text_session_started",
-            summary="Started AI text qualification session",
+            activity_type=f"ai_{channel}_session_started",
+            summary=f"Started AI {channel} qualification session",
             metadata_json={"session_id": session.id, "provider": resolved_provider.provider_name},
         )
     )
@@ -1117,7 +1148,7 @@ async def start_text_session(
         ip_address=actor.ip_address,
         metadata={
             "lead_id": lead.id,
-            "channel": "text",
+            "channel": channel,
             "provider": resolved_provider.provider_name,
         },
     )
@@ -1129,11 +1160,16 @@ async def start_text_session(
         team_id=session.team_id,
         user_id=session.assigned_user_id,
         event_type="ai.session_started",
-        payload={"session_id": session.id, "lead_id": lead.id, "status": session.status},
+        payload={
+            "session_id": session.id,
+            "lead_id": lead.id,
+            "status": session.status,
+            "channel": channel,
+        },
     )
 
     if payload.initial_message:
-        await process_customer_message(
+        await _process_ai_turn(
             db,
             actor,
             session.id,
@@ -1141,10 +1177,25 @@ async def start_text_session(
                 message=payload.initial_message,
                 idempotency_key=payload.idempotency_key,
             ),
+            expected_channel=channel,
             provider=resolved_provider,
         )
 
-    return await get_session_detail(db, actor, session.id)
+    detail = await get_session_detail(db, actor, session.id)
+    return detail, greeting_audio, greeting_mime, greeting_tts_ms
+
+
+async def start_text_session(
+    db: AsyncSession,
+    actor: ActorContext,
+    payload: AISessionCreateRequest,
+    *,
+    provider: BaseAIProvider | None = None,
+) -> AISessionDetailResponse:
+    detail, _, _, _ = await _start_ai_session(
+        db, actor, payload, channel="text", provider=provider
+    )
+    return detail
 
 
 def _visible_messages(messages: list[AIMessage]) -> list[AIMessage]:
@@ -1171,14 +1222,42 @@ async def list_session_messages(
     return [_serialize_message(m) for m in messages]
 
 
-async def process_customer_message(
+async def _synthesize_reply_tts_if_needed(
+    db: AsyncSession,
+    *,
+    reply_msg: AIMessage,
+    language: str,
+    cfg: AIAgentConfig,
+    reply_tts_callback: (
+        Callable[[str, str, AIAgentConfig], Awaitable[tuple[bytes, str, int]]] | None
+    ),
+) -> tuple[bytes | None, str | None, int | None]:
+    if reply_tts_callback is None:
+        return None, None, None
+    try:
+        audio_bytes, mime_type, tts_ms = await reply_tts_callback(
+            reply_msg.content_text, language, cfg
+        )
+    except Exception:
+        await db.rollback()
+        raise
+    reply_msg.tts_latency_ms = tts_ms
+    return audio_bytes, mime_type, tts_ms
+
+
+async def _process_ai_turn(
     db: AsyncSession,
     actor: ActorContext,
     session_id: str,
     payload: AISendMessageRequest,
     *,
+    expected_channel: AIChannel | None = "text",
     provider: BaseAIProvider | None = None,
-) -> AITurnResponse:
+    stt_latency_ms: int | None = None,
+    reply_tts_callback: (
+        Callable[[str, str, AIAgentConfig], Awaitable[tuple[bytes, str, int]]] | None
+    ) = None,
+) -> tuple[AITurnResponse, bytes | None, str | None, int | None]:
     if "ai:sessions_run" not in actor.permissions:
         raise ForbiddenError("Missing required permission: ai:sessions_run")
 
@@ -1191,6 +1270,10 @@ async def process_customer_message(
         .with_for_update()
     )
     session = await _get_session_in_scope(db, actor, session_id, for_update=True)
+    if expected_channel and session.channel != expected_channel:
+        raise ConflictError(
+            f"AI session channel mismatch (expected '{expected_channel}', got '{session.channel}')"
+        )
     history = await _load_session_messages(db, session.id)
 
     clean_text, injection_detected = _sanitize_user_message(payload.message)
@@ -1217,13 +1300,28 @@ async def process_customer_message(
                         "Previous request with this idempotency key is incomplete or in progress",
                         code="idempotency_in_progress",
                     )
+                replay_audio: bytes | None = None
+                replay_mime: str | None = None
+                replay_tts_ms = reply_msg.tts_latency_ms
+                if reply_tts_callback is not None:
+                    cfg = await get_or_init_ai_config(db, actor.organization_id)
+                    replay_audio, replay_mime, synth_ms = await reply_tts_callback(
+                        reply_msg.content_text, session.language, cfg
+                    )
+                    if replay_tts_ms is None:
+                        replay_tts_ms = synth_ms
                 ext = _merge_extractions(session.extracted_intent_json, AILeadExtraction())
-                return AITurnResponse(
-                    session=_serialize_session(session),
-                    user_message=_serialize_message(msg),
-                    assistant_message=_serialize_message(reply_msg),
-                    extraction=ext,
-                    idempotent_replay=True,
+                return (
+                    AITurnResponse(
+                        session=_serialize_session(session),
+                        user_message=_serialize_message(msg),
+                        assistant_message=_serialize_message(reply_msg),
+                        extraction=ext,
+                        idempotent_replay=True,
+                    ),
+                    replay_audio,
+                    replay_mime,
+                    replay_tts_ms,
                 )
 
     if session.status != "active":
@@ -1348,6 +1446,7 @@ async def process_customer_message(
         session_id=session.id,
         role="user",
         content_text=clean_text,
+        stt_latency_ms=stt_latency_ms,
         metadata_json=user_meta or None,
     )
     db.add(user_msg)
@@ -1421,13 +1520,25 @@ async def process_customer_message(
             ),
             metadata_json={"in_reply_to": user_msg.id, "opt_out_dnc": True},
         )
+        audio_bytes, audio_mime, tts_ms = await _synthesize_reply_tts_if_needed(
+            db,
+            reply_msg=reply_msg,
+            language=session.language,
+            cfg=cfg,
+            reply_tts_callback=reply_tts_callback,
+        )
         db.add(reply_msg)
         await db.commit()
-        return AITurnResponse(
-            session=_serialize_session(session),
-            user_message=_serialize_message(user_msg),
-            assistant_message=_serialize_message(reply_msg),
-            extraction=opt_out_ext,
+        return (
+            AITurnResponse(
+                session=_serialize_session(session),
+                user_message=_serialize_message(user_msg),
+                assistant_message=_serialize_message(reply_msg),
+                extraction=opt_out_ext,
+            ),
+            audio_bytes,
+            audio_mime,
+            tts_ms,
         )
 
     # 2. Deterministic Human Takeover request handling before calling LLM
@@ -1468,6 +1579,13 @@ async def process_customer_message(
             ),
             metadata_json={"in_reply_to": user_msg.id, "human_takeover_requested": True},
         )
+        audio_bytes, audio_mime, tts_ms = await _synthesize_reply_tts_if_needed(
+            db,
+            reply_msg=reply_msg,
+            language=session.language,
+            cfg=cfg,
+            reply_tts_callback=reply_tts_callback,
+        )
         db.add(reply_msg)
         await write_audit_log(
             db,
@@ -1490,11 +1608,16 @@ async def process_customer_message(
                 event_type="ai.takeover_requested",
                 payload={"session_id": sid, "lead_id": lead.id, "reason": handoff_reason},
             )
-        return AITurnResponse(
-            session=_serialize_session(session),
-            user_message=_serialize_message(user_msg),
-            assistant_message=_serialize_message(reply_msg),
-            extraction=handoff_ext,
+        return (
+            AITurnResponse(
+                session=_serialize_session(session),
+                user_message=_serialize_message(user_msg),
+                assistant_message=_serialize_message(reply_msg),
+                extraction=handoff_ext,
+            ),
+            audio_bytes,
+            audio_mime,
+            tts_ms,
         )
 
     # 3. Context assembly & AI provider call
@@ -1514,6 +1637,7 @@ async def process_customer_message(
         customer=customer,
         existing_ext=existing_ext,
         prompt_override=cfg.system_prompt_override,
+        is_voice=(session.channel != "text"),
     )
 
     chat_history: list[AIChatMessage] = []
@@ -1713,6 +1837,13 @@ async def process_customer_message(
             "extraction_fallback": used_fallback,
         },
     )
+    audio_bytes, audio_mime, tts_ms = await _synthesize_reply_tts_if_needed(
+        db,
+        reply_msg=reply_msg,
+        language=session.language,
+        cfg=cfg,
+        reply_tts_callback=reply_tts_callback,
+    )
     db.add(reply_msg)
     await db.commit()
 
@@ -1726,12 +1857,36 @@ async def process_customer_message(
             payload={"session_id": sid, "lead_id": lead.id, "reason": session.takeover_reason},
         )
 
-    return AITurnResponse(
-        session=_serialize_session(session),
-        user_message=_serialize_message(user_msg),
-        assistant_message=_serialize_message(reply_msg),
-        extraction=merged_ext,
+    return (
+        AITurnResponse(
+            session=_serialize_session(session),
+            user_message=_serialize_message(user_msg),
+            assistant_message=_serialize_message(reply_msg),
+            extraction=merged_ext,
+        ),
+        audio_bytes,
+        audio_mime,
+        tts_ms,
     )
+
+
+async def process_customer_message(
+    db: AsyncSession,
+    actor: ActorContext,
+    session_id: str,
+    payload: AISendMessageRequest,
+    *,
+    provider: BaseAIProvider | None = None,
+) -> AITurnResponse:
+    turn, _, _, _ = await _process_ai_turn(
+        db,
+        actor,
+        session_id,
+        payload,
+        expected_channel="text",
+        provider=provider,
+    )
+    return turn
 
 
 async def takeover_session(

@@ -123,6 +123,7 @@ export interface Lead {
   assignment_status?: string;
   consent_given?: boolean;
   consent_at?: string | null;
+  do_not_call?: boolean;
   first_called_at?: string | null;
   notes: string | null;
   last_contacted_at: string | null;
@@ -315,4 +316,83 @@ export interface AnalyticsSummary {
     effective_load_cap?: number;
     is_on_leave?: boolean;
   }>;
+}
+
+export interface AIAgentConfigSummary {
+  id: string;
+  organization_id: string;
+  is_enabled: boolean;
+  kill_switch_active: boolean;
+  text_enabled: boolean;
+  browser_voice_enabled: boolean;
+  exotel_voice_enabled: boolean;
+  default_language: string;
+  tts_speaker: string;
+  respect_business_hours: boolean;
+  max_attempts_per_lead: number;
+  cooldown_minutes: number;
+}
+
+export interface AIMessageSummary {
+  id: string;
+  organization_id: string;
+  session_id: string;
+  role: string;
+  content_text: string;
+  stt_latency_ms?: number | null;
+  llm_latency_ms?: number | null;
+  tts_latency_ms?: number | null;
+  created_at: string;
+}
+
+export interface AISessionSummary {
+  id: string;
+  organization_id: string;
+  branch_id: string;
+  team_id: string | null;
+  lead_id: string;
+  customer_id: string;
+  assigned_user_id: string | null;
+  call_id: string | null;
+  channel: string;
+  direction: string;
+  provider: string;
+  status: string;
+  language: string;
+  turn_count: number;
+  summary: string | null;
+  extracted_intent_json: Record<string, unknown> | null;
+  recommended_disposition: string | null;
+  takeover_reason: string | null;
+  taken_over_by_user_id: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AISessionDetail extends AISessionSummary {
+  messages: AIMessageSummary[];
+}
+
+export interface AIBrowserVoiceSessionStart {
+  session: AISessionDetail;
+  greeting_text: string;
+  audio_base64: string;
+  audio_mime_type: string;
+  tts_latency_ms: number;
+}
+
+export interface AIVoiceTurnResult {
+  session: AISessionSummary;
+  user_message: AIMessageSummary;
+  assistant_message: AIMessageSummary;
+  extraction: Record<string, unknown>;
+  transcript: string;
+  stt_latency_ms: number;
+  llm_latency_ms: number;
+  tts_latency_ms: number;
+  audio_base64: string;
+  audio_mime_type: string;
+  idempotent_replay: boolean;
 }

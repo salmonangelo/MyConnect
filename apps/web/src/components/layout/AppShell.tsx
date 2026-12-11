@@ -15,6 +15,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Mic,
   Phone,
   PhoneCall,
   PhoneForwarded,
@@ -47,6 +48,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/workspace", label: "Call Workspace", icon: Headset },
+  { href: "/ai-voice", label: "AI Voice Demo", icon: Mic },
   { href: "/leads", label: "CRM Leads", icon: Users },
   { href: "/calls", label: "Call History", icon: PhoneCall },
   { href: "/follow-ups", label: "Follow-ups", icon: CalendarClock },
