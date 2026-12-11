@@ -3,7 +3,7 @@ from ipaddress import ip_address, ip_network
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import or_, select
+from sqlalchemy import and_, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -66,39 +66,63 @@ async def build_actor_context(
     token_version: int | None = None,
     ip_address_str: str | None = None,
 ) -> ActorContext:
-    stmt = (
-        select(User, Role.name, Organization.is_active)
-        .join(Role, User.role_id == Role.id)
-        .join(Organization, User.organization_id == Organization.id)
-        .where(User.id == user_id)
-    )
+    if session_id:
+        stmt = (
+            select(
+                User,
+                Role.name,
+                Organization.is_active,
+                UserSession.id,
+                UserSession.revoked_at,
+            )
+            .join(Role, User.role_id == Role.id)
+            .join(Organization, User.organization_id == Organization.id)
+            .outerjoin(
+                UserSession,
+                and_(UserSession.id == session_id, UserSession.user_id == User.id),
+            )
+            .where(User.id == user_id)
+        )
+    else:
+        stmt = (
+            select(
+                User,
+                Role.name,
+                Organization.is_active,
+                literal(None),
+                literal(None),
+            )
+            .join(Role, User.role_id == Role.id)
+            .join(Organization, User.organization_id == Organization.id)
+            .where(User.id == user_id)
+        )
     row = (await db.execute(stmt)).first()
     if not row:
         raise UnauthorizedError("Account not found")
 
-    user, role_name, org_active = row
+    user, role_name, org_active, sess_id, sess_revoked_at = row
     if not user.is_active or not org_active:
         raise UnauthorizedError("Account or organization is deactivated")
     if token_version is not None and user.token_version != token_version:
         raise UnauthorizedError("Session has been revoked")
 
-    if session_id:
-        sess = (
-            await db.execute(
-                select(UserSession.revoked_at).where(
-                    UserSession.id == session_id, UserSession.user_id == user.id
-                )
-            )
-        ).first()
-        if not sess or sess[0] is not None:
-            raise UnauthorizedError("Session has been logged out or revoked")
+    if session_id and (sess_id is None or sess_revoked_at is not None):
+        raise UnauthorizedError("Session has been logged out or revoked")
 
-    perm_stmt = (
-        select(Permission.key)
+    perm_q = (
+        select(literal("perm").label("kind"), Permission.key.label("val"))
         .join(RolePermission, Permission.id == RolePermission.permission_id)
         .where(RolePermission.role_id == user.role_id)
     )
-    db_perms = set((await db.execute(perm_stmt)).scalars().all())
+    member_team_q = select(literal("team").label("kind"), TeamMember.team_id.label("val")).where(
+        TeamMember.user_id == user.id
+    )
+    led_team_q = select(literal("team").label("kind"), Team.id.label("val")).where(
+        Team.organization_id == user.organization_id,
+        Team.leader_user_id == user.id,
+    )
+    meta_rows = (await db.execute(union_all(perm_q, member_team_q, led_team_q))).all()
+    db_perms = {val for kind, val in meta_rows if kind == "perm" and val is not None}
     if not db_perms:
         db_perms = set(ROLE_PERMISSION_MAP.get(role_name, ()))
 
@@ -108,15 +132,7 @@ async def build_actor_context(
     elif not user.recording_access_authorized:
         db_perms.discard("recordings:read")
 
-    team_stmt = select(TeamMember.team_id).where(TeamMember.user_id == user.id)
-    member_teams = set((await db.execute(team_stmt)).scalars().all())
-
-    led_stmt = select(Team.id).where(
-        Team.organization_id == user.organization_id,
-        or_(Team.leader_user_id == user.id),
-    )
-    led_teams = set((await db.execute(led_stmt)).scalars().all())
-    all_teams = tuple(sorted(member_teams | led_teams))
+    all_teams = tuple(sorted({val for kind, val in meta_rows if kind == "team" and val is not None}))
 
     return ActorContext(
         user_id=user.id,
