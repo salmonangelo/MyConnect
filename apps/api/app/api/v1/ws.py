@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, WebSocketE
 from app.api.deps import build_actor_context
 from app.core.database import AsyncSessionLocal
 from app.services.realtime_service import consume_ws_ticket, ws_manager
+from app.services.tone_ws_service import handle_tone_media_websocket
 
 router = APIRouter(tags=["websocket"])
 
@@ -72,3 +73,12 @@ async def websocket_events(
         hb_task.cancel()
         await asyncio.gather(writer_task, hb_task, return_exceptions=True)
         await ws_manager.disconnect(conn)
+
+
+@router.websocket("/ws/tone/media")
+async def tone_media_websocket(
+    websocket: WebSocket,
+    callId: str | None = Query(default=None),
+):
+    """Inbound Tone BYO Voice Media Streams WebSocket endpoint."""
+    await handle_tone_media_websocket(websocket, query_call_id=callId)

@@ -60,7 +60,13 @@ export default function PublicEnquiryPage() {
       }
       setSubmittedRef(String(data.reference_id || "RECEIVED"));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Unable to submit enquiry.");
+      if (err instanceof TypeError) {
+        setErrorMsg(
+          `Cannot reach the API server at ${API_BASE_URL}. Confirm the backend is running on this host/port.`
+        );
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : "Unable to submit enquiry.");
+      }
     } finally {
       setSubmitting(false);
     }

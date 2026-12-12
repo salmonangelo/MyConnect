@@ -32,8 +32,9 @@ class AIAgentConfig(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     text_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     browser_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     exotel_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    tone_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     default_language: Mapped[str] = mapped_column(String(16), nullable=False, default="en-IN")
-    tts_speaker: Mapped[str] = mapped_column(String(40), nullable=False, default="anushka")
+    tts_speaker: Mapped[str] = mapped_column(String(40), nullable=False, default="shubh")
     respect_business_hours: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     max_attempts_per_lead: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     cooldown_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
@@ -52,6 +53,10 @@ class AICallSession(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Index("ix_ai_sessions_org_branch_status", "organization_id", "branch_id", "status"),
         Index("ix_ai_sessions_org_lead_created", "organization_id", "lead_id", "created_at"),
         Index("ix_ai_sessions_assigned_status", "assigned_user_id", "status"),
+        Index("ix_ai_sessions_org_tone_call_id", "organization_id", "tone_call_id"),
+        UniqueConstraint(
+            "organization_id", "tone_idempotency_key", name="uq_ai_sessions_org_tone_idem"
+        ),
     )
 
     organization_id: Mapped[str] = mapped_column(
@@ -75,6 +80,9 @@ class AICallSession(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     call_id: Mapped[str | None] = mapped_column(
         CHAR(36), ForeignKey("calls.id", ondelete="SET NULL"), nullable=True
     )
+    tone_call_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    tone_number_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    tone_idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     channel: Mapped[str] = mapped_column(String(24), nullable=False, default="text")
     direction: Mapped[str] = mapped_column(String(16), nullable=False, default="outbound")
     provider: Mapped[str] = mapped_column(String(24), nullable=False, default="mock")

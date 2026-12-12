@@ -1525,3 +1525,141 @@ async def test_assignee_validation_inactive_team_invalid_membership_and_inactive
             )
             is None
         )
+
+
+@pytest.mark.asyncio
+async def test_voice_turn_uses_expanded_budget_and_failure_preserves_history(sqlite_db):
+    from app.integrations.ai import AIChatResponse, AIUsage, BaseAIProvider
+
+    class _VoiceBudgetCapturingProvider(BaseAIProvider):
+        provider_name = "sarvam"
+
+        def __init__(self):
+            self.requests: list[AIChatRequest] = []
+            self.fail_next = False
+
+        async def generate_chat_completion(self, request: AIChatRequest) -> AIChatResponse:
+            self.requests.append(request)
+            if self.fail_next:
+                raise AIUpstreamServerError(
+                    "Sarvam AI response truncated before assistant message content "
+                    "(finish_reason=length)"
+                )
+            return AIChatResponse(
+                content=json.dumps(
+                    {
+                        "reply": (
+                            "Great! Which SlamFit branch in Chennai works best "
+                            "for your trial?"
+                        ),
+                        "extraction": {
+                            "intent": "book_trial",
+                            "qualification_status": "in_progress",
+                            "trial_interest": True,
+                            "requires_human": False,
+                        },
+                    }
+                ),
+                model="sarvam-105b",
+                provider="sarvam",
+                usage=AIUsage(prompt_tokens=90, completion_tokens=30, total_tokens=120),
+                finish_reason="stop",
+            )
+
+    async with sqlite_db() as db:
+        actor, lead, _ = await _get_lead_and_actor(db, role=ROLE_EMPLOYEE)
+        fake_redis = MagicMock()
+        fake_redis.get = AsyncMock(return_value=None)
+
+        with patch.object(ai_guardrails, "get_async_redis", return_value=fake_redis):
+            # Baseline text chat preserves compact token limit and omits reasoning_effort override
+            text_provider = _VoiceBudgetCapturingProvider()
+            text_sess = await ai_conversation_service.start_text_session(
+                db, actor, AISessionCreateRequest(lead_id=lead.id), provider=text_provider
+            )
+            await ai_conversation_service.process_customer_message(
+                db,
+                actor,
+                text_sess.id,
+                AISendMessageRequest(message="Hi, I want weight loss coaching."),
+                provider=text_provider,
+            )
+            assert text_provider.requests[-1].max_tokens == 512
+            assert text_provider.requests[-1].reasoning_effort is None
+            text_sess_row = await db.get(AICallSession, text_sess.id)
+            assert text_sess_row is not None
+            text_sess_row.status = "completed"
+            await db.commit()
+
+            # Voice session uses expanded 2048 budget + reasoning_effort="none"
+            voice_sess = AICallSession(
+                organization_id=actor.organization_id,
+                branch_id=lead.branch_id,
+                team_id=lead.team_id,
+                lead_id=lead.id,
+                customer_id=lead.customer_id,
+                assigned_user_id=actor.user_id,
+                channel="tone_voice",
+                provider="sarvam",
+                language="en-IN",
+                status="active",
+                turn_count=0,
+            )
+            db.add(voice_sess)
+            await db.flush()
+            db.add(
+                AIMessage(
+                    organization_id=actor.organization_id,
+                    session_id=voice_sess.id,
+                    role="assistant",
+                    content_text="Hello! Welcome to SlamFit. How can I help?",
+                )
+            )
+            await db.commit()
+            voice_sess_id = voice_sess.id
+
+            voice_provider = _VoiceBudgetCapturingProvider()
+            voice_provider.fail_next = True
+            with pytest.raises(AIUpstreamServerError, match="finish_reason=length"):
+                await ai_conversation_service._process_ai_turn(
+                    db,
+                    actor,
+                    voice_sess_id,
+                    AISendMessageRequest(
+                        message="I want to book a free trial at Kilpauk.",
+                        idempotency_key="voice-turn-1",
+                    ),
+                    expected_channel="tone_voice",
+                    provider=voice_provider,
+                    stt_latency_ms=420,
+                )
+
+            # Failure must roll back without corrupting conversation history or turn_count
+            await db.rollback()
+            after_fail = await ai_conversation_service.get_session_detail(
+                db, actor, voice_sess_id
+            )
+            assert after_fail.turn_count == 0
+            assert len(after_fail.messages) == 1
+
+            # Retry succeeds using expanded voice budget and reasoning_effort="none"
+            voice_provider.fail_next = False
+            turn, _, _, _ = await ai_conversation_service._process_ai_turn(
+                db,
+                actor,
+                voice_sess_id,
+                AISendMessageRequest(
+                    message="I want to book a free trial at Kilpauk.",
+                    idempotency_key="voice-turn-1",
+                ),
+                expected_channel="tone_voice",
+                provider=voice_provider,
+                stt_latency_ms=410,
+            )
+            assert turn.session.turn_count == 1
+            assert voice_provider.requests[-1].max_tokens == 2048
+            assert voice_provider.requests[-1].reasoning_effort == "none"
+            assert "without extra reasoning" in voice_provider.requests[-1].system_instruction
+            after_ok = await ai_conversation_service.get_session_detail(db, actor, voice_sess_id)
+            assert len(after_ok.messages) == 3
+

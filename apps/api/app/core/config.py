@@ -59,10 +59,47 @@ class Settings(BaseSettings):
     SARVAM_API_KEY: str = ""
     SARVAM_BASE_URL: str = "https://api.sarvam.ai"
     SARVAM_CHAT_MODEL: str = "sarvam-105b"
-    SARVAM_STT_MODEL: str = "saarika:v2"
-    SARVAM_TTS_MODEL: str = "bulbul:v2"
+    SARVAM_STT_MODEL: str = "saaras:v3"
+    SARVAM_TTS_MODEL: str = "bulbul:v3"
     AI_DEFAULT_MAX_ATTEMPTS_PER_LEAD: int = 3
     AI_DEFAULT_COOLDOWN_MINUTES: int = 60
+
+    # Tone AI voice platform settings (server-side only; env prefix: tone_test_ / tone_live_)
+    TONE_VOICE_ENABLED: bool = False
+    TONE_API_KEY: str = ""
+    TONE_ENVIRONMENT: str = "test"
+    TONE_BASE_URL: str = "https://api.usetone.ai"
+    TONE_WS_AUTH_SECRET: str = ""
+    TONE_DEFAULT_NUMBER_ID: str = ""
+    TONE_CALL_TOKEN_TTL_SECONDS: int = 180
+    TONE_REQUEST_TIMEOUT: float = 15.0
+
+    @field_validator("TONE_ENVIRONMENT")
+    @classmethod
+    def _validate_tone_environment(cls, v: str) -> str:
+        normalized = v.strip().lower()
+        if normalized not in ("test", "live"):
+            raise ValueError("TONE_ENVIRONMENT must be 'test' or 'live'")
+        return normalized
+
+    @field_validator("TONE_API_KEY", "TONE_WS_AUTH_SECRET", "TONE_DEFAULT_NUMBER_ID")
+    @classmethod
+    def _clean_tone_key(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("TONE_CALL_TOKEN_TTL_SECONDS")
+    @classmethod
+    def _validate_tone_token_ttl(cls, v: int) -> int:
+        if not (30 <= v <= 900):
+            raise ValueError("TONE_CALL_TOKEN_TTL_SECONDS must be between 30 and 900")
+        return v
+
+    @field_validator("TONE_REQUEST_TIMEOUT")
+    @classmethod
+    def _validate_tone_timeout(cls, v: float) -> float:
+        if v <= 0 or v > 60:
+            raise ValueError("TONE_REQUEST_TIMEOUT must be > 0 and <= 60 seconds")
+        return float(v)
 
     @field_validator("CORS_ORIGINS")
     @classmethod
@@ -72,12 +109,47 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _validate_prod_secrets(self) -> "Settings":
         if self.APP_ENV not in ("development", "test"):
-            if self.JWT_SECRET_KEY == _DEV_JWT_DEFAULT or len(self.JWT_SECRET_KEY) < 32 or "replace-with" in self.JWT_SECRET_KEY:
-                raise ValueError("Production requires a strong non-default JWT_SECRET_KEY (>=32 chars)")
-            if self.TELEPHONY_ENCRYPTION_KEY == _DEV_ENC_DEFAULT or "replace-with" in self.TELEPHONY_ENCRYPTION_KEY:
+            if (
+                self.JWT_SECRET_KEY == _DEV_JWT_DEFAULT
+                or len(self.JWT_SECRET_KEY) < 32
+                or "replace-with" in self.JWT_SECRET_KEY
+            ):
+                raise ValueError(
+                    "Production requires a strong non-default JWT_SECRET_KEY (>=32 chars)"
+                )
+            if (
+                self.TELEPHONY_ENCRYPTION_KEY == _DEV_ENC_DEFAULT
+                or "replace-with" in self.TELEPHONY_ENCRYPTION_KEY
+            ):
                 raise ValueError("Production requires a unique TELEPHONY_ENCRYPTION_KEY")
-            if self.DATABASE_URL.startswith("sqlite") or self.SYNC_DATABASE_URL.startswith("sqlite"):
-                raise ValueError("Production cannot use SQLite; configure a MySQL/TiDB connection URL")
+            if self.DATABASE_URL.startswith("sqlite") or self.SYNC_DATABASE_URL.startswith(
+                "sqlite"
+            ):
+                raise ValueError(
+                    "Production cannot use SQLite; configure a MySQL/TiDB connection URL"
+                )
+            if self.TONE_VOICE_ENABLED:
+                if not self.TONE_API_KEY:
+                    raise ValueError(
+                        "TONE_API_KEY is required in production when TONE_VOICE_ENABLED=true"
+                    )
+                if not self.TONE_WS_AUTH_SECRET:
+                    raise ValueError(
+                        "TONE_WS_AUTH_SECRET is required in production when TONE_VOICE_ENABLED=true"
+                    )
+                if self.TONE_WS_AUTH_SECRET == self.JWT_SECRET_KEY:
+                    raise ValueError(
+                        "TONE_WS_AUTH_SECRET must be distinct from JWT_SECRET_KEY in production"
+                    )
+                if not self.TONE_BASE_URL.strip().lower().startswith("https://"):
+                    raise ValueError("TONE_BASE_URL must use HTTPS in production")
+        if self.TONE_API_KEY:
+            expected_prefix = "tone_test_" if self.TONE_ENVIRONMENT == "test" else "tone_live_"
+            if not self.TONE_API_KEY.startswith(expected_prefix):
+                raise ValueError(
+                    "TONE_API_KEY prefix does not match TONE_ENVIRONMENT "
+                    "(expected 'tone_test_' for test or 'tone_live_' for live)"
+                )
         return self
 
     @property

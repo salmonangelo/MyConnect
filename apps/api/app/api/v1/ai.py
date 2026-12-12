@@ -1,17 +1,24 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ActorContext, require_permissions
 from app.core.database import get_db
 from app.schemas.ai_conversation import (
+    AIAgentConfigResponse,
+    AIAgentConfigUpdateRequest,
+    AIBrowserVoiceSessionCreateRequest,
+    AIBrowserVoiceSessionResponse,
     AIMessageResponse,
     AISendMessageRequest,
     AISessionCreateRequest,
     AISessionDetailResponse,
     AITakeoverRequest,
     AITurnResponse,
+    AIVoiceTurnResponse,
+    ToneOutboundCallRequest,
+    ToneOutboundCallResponse,
 )
-from app.services import ai_conversation_service
+from app.services import ai_conversation_service, ai_voice_service, tone_ws_service
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -61,3 +68,58 @@ async def takeover_ai_session(
     db: AsyncSession = Depends(get_db),
 ):
     return await ai_conversation_service.takeover_session(db, actor, session_id, payload)
+
+
+@router.get("/config", response_model=AIAgentConfigResponse)
+async def get_ai_config(
+    actor: ActorContext = Depends(require_permissions("ai:config_read")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_voice_service.get_ai_agent_config(db, actor)
+
+
+@router.put("/config", response_model=AIAgentConfigResponse)
+async def update_ai_config(
+    payload: AIAgentConfigUpdateRequest,
+    actor: ActorContext = Depends(require_permissions("ai:config_write")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_voice_service.update_ai_agent_config(db, actor, payload)
+
+
+@router.post("/voice/sessions", response_model=AIBrowserVoiceSessionResponse, status_code=201)
+async def create_browser_voice_session(
+    payload: AIBrowserVoiceSessionCreateRequest,
+    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_voice_service.start_browser_voice_session(db, actor, payload)
+
+
+@router.post("/voice/sessions/{session_id}/audio-turn", response_model=AIVoiceTurnResponse)
+async def send_browser_voice_audio_turn(
+    session_id: str,
+    audio: UploadFile = File(...),
+    idempotency_key: str | None = Form(default=None),
+    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
+    db: AsyncSession = Depends(get_db),
+):
+    audio_bytes = await ai_voice_service.read_bounded_audio_upload(audio)
+    return await ai_voice_service.process_browser_voice_turn(
+        db,
+        actor,
+        session_id,
+        audio_bytes=audio_bytes,
+        filename=audio.filename,
+        content_type=audio.content_type,
+        idempotency_key=idempotency_key,
+    )
+
+
+@router.post("/voice/tone/calls", response_model=ToneOutboundCallResponse, status_code=201)
+async def initiate_tone_ai_call(
+    payload: ToneOutboundCallRequest,
+    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await tone_ws_service.initiate_tone_outbound_call(db, actor, payload)

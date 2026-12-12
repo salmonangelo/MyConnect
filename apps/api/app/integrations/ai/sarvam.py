@@ -56,18 +56,39 @@ def _parse_retry_after(headers: httpx.Headers) -> float | None:
         return None
 
 
-def _extract_safe_error_code(resp: httpx.Response) -> str | None:
+def _extract_safe_error_info(resp: httpx.Response) -> tuple[str | None, str | None]:
     try:
         data = resp.json()
     except ValueError:
-        return None
+        return None, None
+    err_code: str | None = None
+    raw_msg = ""
     if isinstance(data, dict):
         err = data.get("error")
-        if isinstance(err, dict) and err.get("code"):
-            return str(err["code"])[:64]
-        if data.get("code"):
-            return str(data["code"])[:64]
-    return None
+        if isinstance(err, dict):
+            if err.get("code"):
+                err_code = str(err["code"])[:64]
+            if err.get("message"):
+                raw_msg = str(err["message"])
+        elif data.get("code"):
+            err_code = str(data["code"])[:64]
+        if not raw_msg and isinstance(data.get("detail"), str):
+            raw_msg = data["detail"]
+        elif not raw_msg and isinstance(data.get("message"), str):
+            raw_msg = data["message"]
+
+    cleaned_msg = raw_msg.replace("\r", " ").replace("\n", " ").strip()
+    for secret_tok in ("sk_", "tone_test_", "tone_live_", "Bearer "):
+        if secret_tok in cleaned_msg:
+            cleaned_msg = ""
+            break
+    err_msg = cleaned_msg[:220] if cleaned_msg else None
+    return err_code, err_msg
+
+
+def _extract_safe_error_code(resp: httpx.Response) -> str | None:
+    err_code, _ = _extract_safe_error_info(resp)
+    return err_code
 
 
 def _safe_int(value: Any) -> int:
@@ -110,13 +131,15 @@ class SarvamAIProvider(BaseAIProvider):
             raise AIConfigurationError("Sarvam chat model must not be empty")
 
         url = f"{self.base_url}{_CHAT_COMPLETIONS_PATH}"
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
             "temperature": request.temperature,
             "max_tokens": request.max_tokens,
             "stream": False,
         }
+        if request.reasoning_effort is not None:
+            payload["reasoning_effort"] = request.reasoning_effort
         headers = {
             "api-subscription-key": self.api_key,
             "Content-Type": "application/json",
@@ -171,9 +194,24 @@ class SarvamAIProvider(BaseAIProvider):
             raise AIUpstreamServerError("Sarvam AI response missing choices")
 
         first = choices[0] if isinstance(choices[0], dict) else {}
-        msg_obj = first.get("message") if isinstance(first.get("message"), dict) else {}
+        finish_reason = str(first["finish_reason"]) if first.get("finish_reason") else None
+        raw_msg = first.get("message")
+        msg_obj = raw_msg if isinstance(raw_msg, dict) else {}
         content = msg_obj.get("content")
         if not isinstance(content, str) or not content.strip():
+            logger.warning(
+                "sarvam_chat_incomplete_response",
+                model=model,
+                finish_reason=finish_reason,
+                has_reasoning=bool(msg_obj.get("reasoning_content")),
+                latency_ms=latency_ms,
+                request_id=request.request_id,
+            )
+            if finish_reason == "length":
+                raise AIUpstreamServerError(
+                    "Sarvam AI response truncated before assistant message content "
+                    "(finish_reason=length)"
+                )
             raise AIUpstreamServerError("Sarvam AI response missing assistant message content")
 
         usage_obj = body.get("usage") if isinstance(body.get("usage"), dict) else {}
@@ -183,7 +221,6 @@ class SarvamAIProvider(BaseAIProvider):
             total_tokens=_safe_int(usage_obj.get("total_tokens")),
         )
         resp_model = str(body.get("model") or model)
-        finish_reason = str(first["finish_reason"]) if first.get("finish_reason") else None
         response_id = str(body["id"]) if body.get("id") else None
 
         logger.info(
