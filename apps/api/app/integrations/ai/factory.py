@@ -2,13 +2,14 @@ import httpx
 
 from app.core.config import Settings, get_settings
 from app.integrations.ai.base import AIConfigurationError, BaseAIProvider
+from app.integrations.ai.groq import FallbackAIProvider, GroqAIProvider
 from app.integrations.ai.mock import MockAIProvider
 from app.integrations.ai.mock_speech import MockSTTProvider, MockTTSProvider
 from app.integrations.ai.sarvam import SarvamAIProvider
 from app.integrations.ai.sarvam_speech import SarvamSTTProvider, SarvamTTSProvider
 from app.integrations.ai.speech_base import BaseSTTProvider, BaseTTSProvider
 
-SUPPORTED_AI_PROVIDERS = frozenset({"mock", "sarvam"})
+SUPPORTED_AI_PROVIDERS = frozenset({"mock", "sarvam", "groq"})
 
 
 def _resolve_provider_mode(settings: Settings, provider_override: str | None) -> str:
@@ -46,15 +47,40 @@ def get_ai_provider(
     if provider_name == "mock":
         return MockAIProvider(default_model=model_override or settings.SARVAM_CHAT_MODEL)
 
-    api_key = _resolve_sarvam_api_key(settings, api_key_override)
     timeout = timeout_override if timeout_override is not None else settings.AI_REQUEST_TIMEOUT
-    return SarvamAIProvider(
+    if provider_name == "groq":
+        groq_key = (
+            api_key_override
+            if api_key_override is not None
+            else getattr(settings, "GROQ_API_KEY", "")
+        ).strip()
+        return GroqAIProvider(
+            api_key=groq_key,
+            base_url=getattr(settings, "GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            default_model=model_override or getattr(settings, "GROQ_CHAT_MODEL", "openai/gpt-oss-20b"),
+            timeout_seconds=timeout,
+            client=http_client,
+        )
+
+    api_key = _resolve_sarvam_api_key(settings, api_key_override)
+    primary = SarvamAIProvider(
         api_key=api_key,
         base_url=settings.SARVAM_BASE_URL,
         default_model=model_override or settings.SARVAM_CHAT_MODEL,
         timeout_seconds=timeout,
         client=http_client,
     )
+    groq_backup_key = (getattr(settings, "GROQ_API_KEY", "") or "").strip()
+    if provider_override is None and api_key_override is None and groq_backup_key:
+        backup = GroqAIProvider(
+            api_key=groq_backup_key,
+            base_url=getattr(settings, "GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            default_model=getattr(settings, "GROQ_CHAT_MODEL", "openai/gpt-oss-20b"),
+            timeout_seconds=timeout,
+            client=http_client,
+        )
+        return FallbackAIProvider(primary=primary, backup=backup)
+    return primary
 
 
 def get_stt_provider(

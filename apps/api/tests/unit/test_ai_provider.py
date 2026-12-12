@@ -492,3 +492,38 @@ async def test_sarvam_reasoning_followed_by_content_succeeds_and_forwards_reason
     assert result.finish_reason == "stop"
     assert result.usage.total_tokens == 105
 
+
+@pytest.mark.asyncio
+async def test_groq_backup_fallback_when_sarvam_fails():
+    from app.integrations.ai.groq import FallbackAIProvider, GroqAIProvider
+
+    def _sarvam_fail(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(502, request=request, json={"error": {"message": "upstream failure"}})
+
+    def _groq_ok(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "id": "groq-1",
+                "model": "llama-3.3-70b-versatile",
+                "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "Hello from Groq backup!"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            },
+        )
+
+    async with (
+        httpx.AsyncClient(transport=httpx.MockTransport(_sarvam_fail)) as s_client,
+        httpx.AsyncClient(transport=httpx.MockTransport(_groq_ok)) as g_client,
+    ):
+        primary = SarvamAIProvider(api_key="sarvam-key", client=s_client)
+        backup = GroqAIProvider(api_key="groq-key", client=g_client)
+        fallback = FallbackAIProvider(primary=primary, backup=backup)
+        res = await fallback.generate_chat_completion(
+            AIChatRequest(messages=[AIChatMessage(role="user", content="Hi")])
+        )
+
+    assert res.provider == "groq"
+    assert res.content == "Hello from Groq backup!"
+
+

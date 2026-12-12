@@ -296,6 +296,25 @@ export default function AIVoiceDemoPage() {
     onError: (err) => setErrorMsg(err instanceof ApiError ? err.message : "Failed to update AI config"),
   });
 
+  const enableToneVoiceMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<AIAgentConfigSummary>("/ai/config", {
+        method: "PUT",
+        body: JSON.stringify({
+          is_enabled: true,
+          tone_voice_enabled: true,
+          ...(aiConfig?.tts_speaker === "anushka" ? { tts_speaker: "shubh" } : {}),
+        }),
+      }),
+    onSuccess: () => {
+      setToneErrorMsg(null);
+      setToneStatusNotice("Tone AI phone calling channel enabled for your organization.");
+      queryClient.invalidateQueries({ queryKey: ["ai", "config"] });
+    },
+    onError: (err) =>
+      setToneErrorMsg(err instanceof ApiError ? err.message : "Failed to enable Tone voice"),
+  });
+
   const startSessionMutation = useMutation({
     mutationFn: (leadId: string) =>
       apiFetch<AIBrowserVoiceSessionStart>("/ai/voice/sessions", {
@@ -841,6 +860,28 @@ export default function AIVoiceDemoPage() {
             )}
           </div>
         </div>
+
+        {aiConfig && (!aiConfig.is_enabled || !aiConfig.tone_voice_enabled) && (
+          <Card className="border-amber-200 bg-amber-50">
+            <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 text-sm text-amber-900">
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                <span>
+                  Tone phone calling is currently disabled in organization AI guardrails (`is_enabled={String(aiConfig.is_enabled)}`, `tone_voice_enabled={String(aiConfig.tone_voice_enabled)}`).
+                </span>
+              </div>
+              {canWriteConfig && (
+                <Button
+                  size="sm"
+                  onClick={() => enableToneVoiceMutation.mutate()}
+                  disabled={enableToneVoiceMutation.isPending}
+                >
+                  {enableToneVoiceMutation.isPending ? "Enabling..." : "Enable Tone Voice"}
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {toneErrorMsg && (
           <div

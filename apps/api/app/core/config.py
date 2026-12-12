@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     SARVAM_CHAT_MODEL: str = "sarvam-105b"
     SARVAM_STT_MODEL: str = "saaras:v3"
     SARVAM_TTS_MODEL: str = "bulbul:v3"
+    GROQ_API_KEY: str = ""
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_CHAT_MODEL: str = "openai/gpt-oss-20b"
     AI_DEFAULT_MAX_ATTEMPTS_PER_LEAD: int = 3
     AI_DEFAULT_COOLDOWN_MINUTES: int = 60
 
