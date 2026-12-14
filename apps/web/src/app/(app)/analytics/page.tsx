@@ -502,7 +502,7 @@ export default function AnalyticsPage() {
                 <p className="text-sm font-medium text-slate-500">
                   No goal data available yet.
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-600">
                   Goal distribution will appear once leads record a fitness goal or enquiry focus.
                 </p>
               </div>

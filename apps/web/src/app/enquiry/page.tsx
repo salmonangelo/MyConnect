@@ -260,7 +260,11 @@ export default function PublicEnquiryPage() {
                     className="mt-0.5 h-4 w-4 rounded border-[var(--border-input)] text-blue-700"
                   />
                   <span>
-                    I consent to receive a trial-booking call from a Chennai studio consultant.
+                    I consent to receive a trial-booking call from a Chennai studio consultant (see{" "}
+                    <Link href="/privacy" className="underline hover:text-slate-900">
+                      Privacy Policy
+                    </Link>
+                    ).
                   </span>
                 </label>
 
@@ -274,8 +278,17 @@ export default function PublicEnquiryPage() {
         </Card>
       </section>
 
-      <footer className="border-t border-[var(--border)] px-4 py-4 text-center text-xs text-[var(--muted-foreground)]">
-        {BRAND.disclaimerFooter}
+      <footer className="space-y-1 border-t border-[var(--border)] px-4 py-4 text-center text-xs text-[var(--muted-foreground)]">
+        <div>{BRAND.disclaimerFooter}</div>
+        <div className="flex items-center justify-center gap-3">
+          <Link href="/privacy" className="underline hover:text-slate-900">
+            Privacy Policy
+          </Link>
+          <span>·</span>
+          <Link href="/terms" className="underline hover:text-slate-900">
+            Terms of Service
+          </Link>
+        </div>
       </footer>
     </main>
   );

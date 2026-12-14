@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+
+export const metadata: Metadata = {
+  title: "Home",
+  description:
+    "SLAM Connect — Centralized multi-studio telecalling, trial booking CRM, and live fitness consultant workspaces across Chennai.",
+};
 
 export default function HomePage() {
   return (
@@ -30,7 +37,18 @@ export default function HomePage() {
           </Link>
         </div>
       </div>
-      <footer className="text-center text-xs text-[var(--muted-foreground)]">{BRAND.disclaimerFooter}</footer>
+      <footer className="space-y-1 text-center text-xs text-[var(--muted-foreground)]">
+        <div>{BRAND.disclaimerFooter}</div>
+        <div className="flex items-center justify-center gap-3">
+          <Link href="/privacy" className="underline hover:text-slate-900">
+            Privacy Policy
+          </Link>
+          <span>·</span>
+          <Link href="/terms" className="underline hover:text-slate-900">
+            Terms of Service
+          </Link>
+        </div>
+      </footer>
     </main>
   );
 }
