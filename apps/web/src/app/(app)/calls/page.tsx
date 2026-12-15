@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, Play, Volume2 } from "lucide-react";
+import { Bot, Lock, Play, Volume2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError, getApiRootOrigin } from "@/lib/api-client";
 import type { CallDetail, CallRecord } from "@/lib/types";
@@ -85,6 +85,46 @@ export default function CallsPage() {
         </div>
       </div>
 
+      {/* Calls Summary KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Total Calls Logged</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {data?.total ?? 0}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Scoped telephony log</CardContent>
+        </Card>
+        <Card className="border-emerald-600 bg-emerald-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-emerald-100">Connected / Completed</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {(data?.items || []).filter((c) => ["connected", "completed"].includes(c.status)).length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-emerald-100">Completed conversations in view</CardContent>
+        </Card>
+        <Card className="border-rose-600 bg-rose-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-rose-100">Missed / Failed / Busy</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {(data?.items || []).filter((c) => ["missed", "failed", "busy", "no_answer"].includes(c.status)).length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-rose-100">Unanswered attempts in view</CardContent>
+        </Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">AI Qualified Calls</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {(data?.items || []).filter((c) => c.is_ai_call).length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Auto-filled &amp; recorded in view</CardContent>
+        </Card>
+      </div>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardContent className="pt-4">
@@ -93,8 +133,8 @@ export default function CallsPage() {
             ) : (
               <div className="max-h-[calc(100vh-260px)] overflow-x-auto overflow-y-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                    <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                  <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                    <tr className="border-b border-[var(--border)] text-xs uppercase text-slate-700">
                       <th className="py-2.5 pr-3">Customer / Number</th>
                       <th className="py-2.5 pr-3">Agent</th>
                       <th className="py-2.5 pr-3">Direction</th>
@@ -112,11 +152,17 @@ export default function CallsPage() {
                           setAudioUrl(null);
                           setRecordingError(null);
                         }}
-                        className="cursor-pointer hover:bg-[var(--surface-subtle)]"
+                        className="cursor-pointer hover:bg-blue-50/60"
                       >
                         <td className="py-2.5 pr-3">
-                          <div className="font-medium text-[var(--foreground)]">
-                            {c.customer_name || c.to_e164}
+                          <div className="flex items-center gap-1.5 font-medium text-[var(--foreground)]">
+                            <span>{c.customer_name || c.to_e164}</span>
+                            {c.is_ai_call && (
+                              <Badge variant="info" className="gap-1 px-1.5 py-0 text-[10px]">
+                                <Bot className="h-3 w-3" />
+                                AI
+                              </Badge>
+                            )}
                           </div>
                           <div className="font-mono-telemetry text-[11px] text-[var(--muted-foreground)]">
                             {c.direction === "incoming" ? c.from_e164 : c.to_e164}
@@ -152,7 +198,15 @@ export default function CallsPage() {
 
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle>Call Detail</CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>Call Detail</CardTitle>
+              {callDetail?.is_ai_call && (
+                <Badge variant="info" className="gap-1">
+                  <Bot className="h-3 w-3" />
+                  AI
+                </Badge>
+              )}
+            </div>
             <CardDescription>
               {callDetail
                 ? `Call SID: ${callDetail.provider_call_id || callDetail.id}`
@@ -185,7 +239,9 @@ export default function CallsPage() {
 
                   {!canPlayRecordings ? (
                     <p className="text-xs text-[var(--muted-foreground)]">
-                      Recording playback is restricted to explicitly authorized administrators.
+                      {callDetail.recording_available
+                        ? "Recording saved. Playback is restricted to explicitly authorized administrators."
+                        : "Recording playback is restricted to explicitly authorized administrators."}
                     </p>
                   ) : !callDetail.recording_available ? (
                     <p className="text-xs text-[var(--muted-foreground)]">No recording artifact available.</p>
@@ -210,6 +266,74 @@ export default function CallsPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Auto-Filled Disposition & AI Transcript Side Panel */}
+                {(callDetail.disposition || callDetail.is_ai_call) && (
+                  <div className="space-y-2 rounded-xl border border-blue-200 bg-[var(--surface-subtle)] p-3.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--foreground)]">
+                        Disposition Form
+                      </span>
+                      {callDetail.disposition?.is_ai_auto_filled && (
+                        <Badge variant="info">Auto-filled by AI</Badge>
+                      )}
+                    </div>
+                    {callDetail.disposition ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <span className="text-[var(--muted-foreground)]">Outcome:</span>
+                          <div className="font-medium text-[var(--foreground)]">
+                            {callDetail.disposition.disposition}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-[var(--muted-foreground)]">Satisfaction:</span>
+                          <div className="font-mono-telemetry font-medium text-[var(--foreground)]">
+                            {callDetail.disposition.satisfaction_score !== null &&
+                            callDetail.disposition.satisfaction_score !== undefined
+                              ? `${callDetail.disposition.satisfaction_score} / 5`
+                              : "—"}
+                          </div>
+                        </div>
+                        {callDetail.disposition.followup_at && (
+                          <div className="col-span-2">
+                            <span className="text-[var(--muted-foreground)]">Callback Time: </span>
+                            <span className="font-medium text-[var(--foreground)]">
+                              {formatUtcToLocal(callDetail.disposition.followup_at)}
+                            </span>
+                          </div>
+                        )}
+                        {callDetail.disposition.summary && (
+                          <div className="col-span-2">
+                            <span className="text-[var(--muted-foreground)]">Summary: </span>
+                            <span className="text-[var(--text-body)]">
+                              {callDetail.disposition.summary}
+                            </span>
+                          </div>
+                        )}
+                        {callDetail.disposition.notes && (
+                          <div className="col-span-2">
+                            <span className="text-[var(--muted-foreground)]">Notes: </span>
+                            <span className="text-[var(--text-body)]">
+                              {callDetail.disposition.notes}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[var(--muted-foreground)]">Disposition status: {callDetail.disposition_status}</p>
+                    )}
+
+                    {callDetail.ai_transcript && (
+                      <div className="mt-2 rounded-lg border border-[var(--border)] bg-white p-2.5 text-[11px] leading-relaxed text-[var(--text-body)]">
+                        <div className="mb-1 font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                          AI Transcript
+                        </div>
+                        {callDetail.ai_transcript}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Legs & Events */}
                 <div className="space-y-2">

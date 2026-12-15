@@ -4,19 +4,24 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Bot,
   CheckCircle2,
   Clock,
   ExternalLink,
+  Loader2,
+  Lock,
   PhoneCall,
   PhoneIncoming,
   PhoneOff,
   PhoneOutgoing,
+  Play,
   Radio,
+  Volume2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch, ApiError } from "@/lib/api-client";
+import { apiFetch, ApiError, getApiRootOrigin } from "@/lib/api-client";
 import { useLatestRealtimeEvent } from "@/components/layout/AppShell";
-import type { CallRecord, Lead, PaginatedLeads } from "@/lib/types";
+import type { AICallInitiateResponse, AIExtractedFields, CallRecord, Lead, PaginatedLeads } from "@/lib/types";
 import { cn, formatDuration, formatUtcToLocal } from "@/lib/utils";
 import { Badge, statusToBadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +38,7 @@ const DISPOSITIONS = [
 ] as const;
 
 export default function CallingWorkspacePage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const queryClient = useQueryClient();
 
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
@@ -41,6 +46,10 @@ export default function CallingWorkspacePage() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [aiCallingLeadId, setAiCallingLeadId] = useState<string | null>(null);
+  const [aiAutoFilled, setAiAutoFilled] = useState(false);
+  const [aiAudioUrl, setAiAudioUrl] = useState<string | null>(null);
+  const [aiRecordingError, setAiRecordingError] = useState<string | null>(null);
 
   // Disposition form state
   const [disposition, setDisposition] = useState<string>("Interested");
@@ -53,6 +62,38 @@ export default function CallingWorkspacePage() {
     const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
     return d.toISOString().slice(0, 16);
   });
+
+  const canPlayRecordings =
+    Boolean(user) &&
+    (user?.role === "super_admin" || user?.role === "branch_admin") &&
+    Boolean(user?.recording_access_authorized) &&
+    hasPermission("recordings:read");
+
+  const applyAiExtractedFields = (extracted?: AIExtractedFields | null, leadGoal?: string | null) => {
+    if (!extracted) return;
+    if (extracted.suggested_disposition) {
+      setDisposition(extracted.suggested_disposition);
+    }
+    if (typeof extracted.interest_level === "number") {
+      setSatisfactionScore(extracted.interest_level);
+    }
+    if (extracted.goal_confirmed) {
+      setDispSummary(`Confirmed goal: ${extracted.goal_confirmed}`);
+    } else if (leadGoal) {
+      setDispSummary(`Confirmed goal: ${leadGoal}`);
+    }
+    if (extracted.notes) {
+      setDispNotes(extracted.notes);
+    }
+    if (extracted.preferred_callback_time) {
+      setScheduleFollowUp(true);
+      setFollowUpTitle(`AI Callback — ${extracted.goal_confirmed || leadGoal || "Fitness enquiry"}`);
+      const parsed = new Date(extracted.preferred_callback_time);
+      if (!Number.isNaN(parsed.getTime())) {
+        setFollowUpDue(parsed.toISOString().slice(0, 16));
+      }
+    }
+  };
 
   const { data: leadsPage, isLoading } = useQuery({
     queryKey: ["leads", "workspace"],
@@ -69,7 +110,41 @@ export default function CallingWorkspacePage() {
   const latestEvent = useLatestRealtimeEvent();
 
   useEffect(() => {
+    if (typeof window === "undefined" || !user) return;
+    const callId = new URLSearchParams(window.location.search).get("callId");
+    if (!callId) return;
+    apiFetch<CallRecord>(`/calls/${callId}`)
+      .then((fresh) => {
+        setActiveCall(fresh);
+        if (fresh.lead_id) setSelectedLeadId(fresh.lead_id);
+        if (fresh.is_ai_call) {
+          setAiAutoFilled(true);
+          applyAiExtractedFields(fresh.ai_extracted_json);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  useEffect(() => {
     if (!latestEvent) return;
+    if (latestEvent.event_type === "call.ai_completed" && latestEvent.payload?.call_id) {
+      const cid = String(latestEvent.payload.call_id);
+      const payloadExtracted = latestEvent.payload.extracted as AIExtractedFields | undefined;
+      apiFetch<CallRecord>(`/calls/${cid}`)
+        .then((fresh) => {
+          setActiveCall(fresh);
+          if (fresh.lead_id) setSelectedLeadId(fresh.lead_id);
+          setAiAutoFilled(true);
+          setAiAudioUrl(null);
+          setAiRecordingError(null);
+          applyAiExtractedFields(payloadExtracted || fresh.ai_extracted_json);
+          setInfoMsg("AI call completed — review and confirm the auto-filled disposition below.");
+          queryClient.invalidateQueries({ queryKey: ["leads"] });
+          queryClient.invalidateQueries({ queryKey: ["calls"] });
+        })
+        .catch(() => {});
+      return;
+    }
     if (latestEvent.event_type.startsWith("call.") && latestEvent.payload?.call_id) {
       const cid = String(latestEvent.payload.call_id);
       const pendingDisp =
@@ -80,7 +155,7 @@ export default function CallingWorkspacePage() {
           .catch(() => {});
       }
     }
-  }, [latestEvent, activeCall?.id, activeCall?.status, activeCall?.disposition_status]);
+  }, [latestEvent, activeCall?.id, activeCall?.status, activeCall?.disposition_status, queryClient]);
 
   // Live timer while call is connected
   useEffect(() => {
@@ -96,6 +171,18 @@ export default function CallingWorkspacePage() {
   const leads = leadsPage?.items || [];
   const selectedLead: Lead | undefined =
     leads.find((l) => l.id === selectedLeadId) || leads[0];
+  const hasPendingDisposition =
+    (activeCall?.status === "completed" && activeCall?.disposition_status === "pending") ||
+    (recentCalls?.items || []).some(
+      (c) => c.status === "completed" && c.disposition_status === "pending"
+    );
+
+  const isLeadEligibleForAiCall = (lead: Lead) => {
+    if (hasPendingDisposition) return false;
+    if (!lead.last_contacted_at) return true;
+    const elapsedMs = Date.now() - new Date(lead.last_contacted_at).getTime();
+    return Number.isNaN(elapsedMs) || elapsedMs > 24 * 60 * 60 * 1000;
+  };
 
   const initiateMutation = useMutation({
     mutationFn: (leadId: string) =>
@@ -105,6 +192,8 @@ export default function CallingWorkspacePage() {
       }),
     onSuccess: (call) => {
       setErrorMsg(null);
+      setAiAutoFilled(false);
+      setAiAudioUrl(null);
       setInfoMsg(`Bridging your endpoint (${call.from_e164}) to ${call.to_e164} via ${call.caller_id_e164}`);
       setElapsedSec(0);
       setActiveCall(call);
@@ -114,6 +203,59 @@ export default function CallingWorkspacePage() {
       setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate call");
     },
   });
+
+  const aiCallMutation = useMutation({
+    mutationFn: async (lead: Lead) => {
+      setAiCallingLeadId(lead.id);
+      setSelectedLeadId(lead.id);
+      setErrorMsg(null);
+      return apiFetch<AICallInitiateResponse>(`/leads/${lead.id}/ai-call`, {
+        method: "POST",
+      });
+    },
+    onSuccess: async (res, lead) => {
+      setAiCallingLeadId(null);
+      setAiAudioUrl(null);
+      setAiRecordingError(null);
+      try {
+        const fresh = await apiFetch<CallRecord>(`/calls/${res.call_id}`);
+        setActiveCall(fresh);
+        if (res.call_status === "completed" || fresh.status === "completed") {
+          setAiAutoFilled(true);
+          applyAiExtractedFields(res.extracted || fresh.ai_extracted_json, lead.goal);
+          setInfoMsg(
+            res.message || "AI call completed — review and confirm the auto-filled disposition below."
+          );
+        } else {
+          setInfoMsg(`AI Voice call initiated (${res.provider}). Waiting for completion...`);
+        }
+      } catch {
+        setInfoMsg(`AI call initiated (${res.call_id}).`);
+      }
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["calls"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["followups"] });
+    },
+    onError: (err) => {
+      setAiCallingLeadId(null);
+      setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate AI call");
+    },
+  });
+
+  const handleLoadAiRecording = async (callId: string) => {
+    setAiRecordingError(null);
+    setAiAudioUrl(null);
+    try {
+      const res = await apiFetch<{ stream_url: string; expires_in_seconds: number }>(
+        `/recordings/${callId}/access-url`,
+        { method: "POST" }
+      );
+      setAiAudioUrl(`${getApiRootOrigin()}${res.stream_url}`);
+    } catch (err) {
+      setAiRecordingError(err instanceof ApiError ? err.message : "Recording access denied");
+    }
+  };
 
   const simulateEventMutation = useMutation({
     mutationFn: ({ callId, status, duration }: { callId: string; status: string; duration: number }) =>
@@ -184,6 +326,7 @@ export default function CallingWorkspacePage() {
       setErrorMsg(null);
       setInfoMsg(`Disposition "${disposition}" saved and CRM timeline updated.`);
       setActiveCall(updated);
+      setAiAutoFilled(false);
       setDispSummary("");
       setDispNotes("");
       queryClient.invalidateQueries({ queryKey: ["leads"] });
@@ -228,19 +371,62 @@ export default function CallingWorkspacePage() {
       </div>
 
       {errorMsg && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div role="alert" className="rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {errorMsg}
         </div>
       )}
       {infoMsg && (
-        <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-800">
+        <div className="rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {infoMsg}
         </div>
       )}
 
+      {/* Desk KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Assigned Lead Queue</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {leads.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Active leads in workspace</CardContent>
+        </Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">AI Call Eligible</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {leads.filter((l) => isLeadEligibleForAiCall(l)).length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Ready for AI qualification</CardContent>
+        </Card>
+        <Card
+          className={
+            hasPendingDisposition
+              ? "border-amber-500 bg-amber-500 text-white"
+              : "border-emerald-600 bg-emerald-600 text-white"
+          }
+        >
+          <CardHeader className="pb-1">
+            <CardDescription className={hasPendingDisposition ? "text-amber-50" : "text-emerald-100"}>
+              Dialer Lock State
+            </CardDescription>
+            <CardTitle className="text-xl font-bold text-white">
+              {hasPendingDisposition ? "Disposition Pending" : "Ready to Dial"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className={hasPendingDisposition ? "text-xs text-amber-50" : "text-xs text-emerald-100"}>
+            {hasPendingDisposition
+              ? "Save previous call outcome first"
+              : "No pending disposition lock"}
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Active Call Banner & Mandatory Disposition */}
       {activeCall && (
-        <Card className="border-blue-200 bg-white">
+        <Card>
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -354,18 +540,70 @@ export default function CallingWorkspacePage() {
                 </div>
               )}
 
-            {/* Mandatory Post-Call Disposition Form */}
-            {activeCall.status === "completed" && activeCall.disposition_status === "pending" && (
+            {/* Mandatory / AI Auto-Filled Post-Call Disposition Form */}
+            {activeCall.status === "completed" &&
+              (activeCall.disposition_status === "pending" ||
+                (activeCall.is_ai_call && aiAutoFilled)) && (
               <div
                 data-testid="disposition-panel"
                 className="space-y-4 rounded-xl border border-blue-200 bg-[var(--surface-subtle)] p-4"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[var(--foreground)]">
-                    Mandatory Post-Call Disposition
+                    {activeCall.is_ai_call
+                      ? "AI Post-Call Disposition"
+                      : "Mandatory Post-Call Disposition"}
                   </h3>
-                  <Badge variant="warning">Required before finishing</Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeCall.is_ai_call && (
+                      <Badge variant="info" data-testid="ai-autofill-badge">
+                        Auto-filled by AI — review and confirm
+                      </Badge>
+                    )}
+                    {!activeCall.is_ai_call && (
+                      <Badge variant="warning">Required before finishing</Badge>
+                    )}
+                  </div>
                 </div>
+
+                {activeCall.is_ai_call && (
+                  <div className="rounded-xl border border-[var(--border)] bg-white p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-medium text-[var(--foreground)]">
+                        <Volume2 className="h-3.5 w-3.5 text-blue-700" />
+                        {canPlayRecordings
+                          ? "Call Recording"
+                          : activeCall.recording_available
+                          ? "Recording saved"
+                          : "Recording status: pending"}
+                      </span>
+                      {canPlayRecordings && activeCall.recording_available ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleLoadAiRecording(activeCall.id)}
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          Play Recording
+                        </Button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
+                          <Lock className="h-3 w-3" />
+                          Admin access only
+                        </span>
+                      )}
+                    </div>
+                    {canPlayRecordings && aiRecordingError && (
+                      <p className="mt-1.5 text-xs text-red-600">{aiRecordingError}</p>
+                    )}
+                    {canPlayRecordings && aiAudioUrl && (
+                      <audio controls src={aiAudioUrl} className="mt-2 w-full">
+                        Your browser does not support audio playback.
+                      </audio>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -487,7 +725,7 @@ export default function CallingWorkspacePage() {
             )}
 
             {activeCall.disposition && (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <div className="rounded-lg bg-green-600 px-3 py-2 text-xs font-medium text-white shadow-sm">
                 Saved disposition: <strong>{activeCall.disposition.disposition}</strong>
                 {activeCall.disposition.notes ? ` — ${activeCall.disposition.notes}` : ""}
               </div>
@@ -519,29 +757,58 @@ export default function CallingWorkspacePage() {
             ) : (
               leads.map((lead) => {
                 const isSelected = selectedLead?.id === lead.id;
+                const eligibleForAi = isLeadEligibleForAiCall(lead);
+                const isAiCallingThisLead = aiCallMutation.isPending && aiCallingLeadId === lead.id;
                 return (
-                  <button
+                  <div
                     key={lead.id}
-                    type="button"
-                    onClick={() => setSelectedLeadId(lead.id)}
                     className={cn(
-                      "w-full rounded-xl border p-3.5 text-left transition",
+                      "w-full rounded-xl border p-3.5 transition",
                       isSelected
                         ? "border-blue-600 bg-[var(--surface-muted)] ring-1 ring-blue-600"
                         : "border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-muted)]"
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[var(--foreground)]">
-                        {lead.customer_name}
-                      </span>
-                      <Badge variant={statusToBadgeVariant(lead.status)}>{lead.status}</Badge>
-                    </div>
-                    <div className="mt-1 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-                      <span className="font-mono-telemetry">{lead.customer_phone_e164}</span>
-                      <span className="uppercase">{lead.priority}</span>
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLeadId(lead.id)}
+                      className="w-full text-left"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-[var(--foreground)]">
+                          {lead.customer_name}
+                        </span>
+                        <Badge variant={statusToBadgeVariant(lead.status)}>{lead.status}</Badge>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                        <span className="font-mono-telemetry">{lead.customer_phone_e164}</span>
+                        <span className="uppercase">{lead.priority}</span>
+                      </div>
+                    </button>
+                    {eligibleForAi && (
+                      <div className="mt-2 flex justify-end border-t border-[var(--border-subtle)] pt-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={aiCallMutation.isPending}
+                          onClick={() => aiCallMutation.mutate(lead)}
+                        >
+                          {isAiCallingThisLead ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              AI is calling...
+                            </>
+                          ) : (
+                            <>
+                              <Bot className="h-3.5 w-3.5 text-blue-700" />
+                              AI Call
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 );
               })
             )}
@@ -593,18 +860,49 @@ export default function CallingWorkspacePage() {
                   </div>
                 )}
 
-                <Button
-                  size="lg"
-                  className="w-full"
-                  onClick={() => initiateMutation.mutate(selectedLead.id)}
-                  disabled={
-                    initiateMutation.isPending ||
-                    (activeCall?.status === "completed" && activeCall?.disposition_status === "pending")
-                  }
-                >
-                  <PhoneOutgoing className="h-4 w-4" />
-                  {initiateMutation.isPending ? "Initiating Bridge..." : "Start Call"}
-                </Button>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    onClick={() => initiateMutation.mutate(selectedLead.id)}
+                    disabled={
+                      initiateMutation.isPending ||
+                      aiCallMutation.isPending ||
+                      hasPendingDisposition
+                    }
+                  >
+                    <PhoneOutgoing className="h-4 w-4" />
+                    {initiateMutation.isPending ? "Initiating Bridge..." : "Start Call"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => aiCallMutation.mutate(selectedLead)}
+                    disabled={
+                      aiCallMutation.isPending ||
+                      !isLeadEligibleForAiCall(selectedLead)
+                    }
+                    title={
+                      isLeadEligibleForAiCall(selectedLead)
+                        ? "Place outbound AI qualification call"
+                        : "Unavailable: called within 24h or disposition pending"
+                    }
+                  >
+                    {aiCallMutation.isPending && aiCallingLeadId === selectedLead.id ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        AI is calling...
+                      </>
+                    ) : (
+                      <>
+                        <Bot className="h-4 w-4 text-blue-700" />
+                        {isLeadEligibleForAiCall(selectedLead) ? "AI Call" : "AI Call (24h Cooldown)"}
+                      </>
+                    )}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ) : (
@@ -634,6 +932,7 @@ export default function CallingWorkspacePage() {
                     <span className="ml-2 text-[var(--muted-foreground)]">{formatUtcToLocal(c.created_at)}</span>
                   </div>
                   <div className="flex items-center gap-2">
+                    {c.is_ai_call && <Badge variant="info">AI</Badge>}
                     <Badge variant={statusToBadgeVariant(c.status)}>{c.status}</Badge>
                     {c.disposition && (
                       <Badge variant="info">{c.disposition.disposition}</Badge>

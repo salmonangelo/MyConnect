@@ -93,6 +93,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (ev.event_type === "followup.due" || ev.event_type === "notification.created") {
       setToastMsg(String(ev.payload?.title || "New reminder notification"));
       setTimeout(() => setToastMsg(null), 5000);
+    } else if (ev.event_type === "call.ai_completed") {
+      setToastMsg("AI call completed — disposition auto-filled for review.");
+      setTimeout(() => setToastMsg(null), 5000);
     } else if (ev.event_type === "call.ringing") {
       setToastMsg("Call ringing...");
       setTimeout(() => setToastMsg(null), 3500);
@@ -136,7 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_3px_10px_-2px_rgba(37,99,235,0.35)]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
                 <PhoneCall className="h-4 w-4" />
               </div>
               <span className="text-base font-bold tracking-tight text-[var(--foreground)]">
@@ -180,8 +183,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             {notifOpen && (
-              <div className="theme-popover absolute right-0 mt-2 w-80 rounded-2xl border p-3.5 z-50">
-                <div className="mb-2 flex items-center justify-between">
+              <div className="theme-popover absolute right-0 mt-2 w-80 rounded-2xl border border-blue-200 bg-white p-3.5 z-50">
+                <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] bg-white pb-2">
                   <span className="text-xs font-semibold text-[var(--foreground)]">Notifications</span>
                   {unreadCount > 0 && (
                     <button
@@ -203,8 +206,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className={cn(
                           "rounded-xl border p-2.5 text-xs",
                           n.is_read
-                            ? "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-body)]"
-                            : "border-blue-200 bg-blue-50/80 text-[var(--foreground)]"
+                            ? "border-slate-200 bg-white text-slate-700"
+                            : "border-blue-200 bg-blue-50 text-slate-900"
                         )}
                       >
                         <div className="font-medium">{n.title}</div>
@@ -223,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {user && (
             <div
               title={user.full_name}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-xs font-bold text-white shadow-[0_3px_10px_-2px_rgba(37,99,235,0.35)]"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-sm"
             >
               {userInitial}
             </div>
@@ -237,7 +240,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {user && (
             <div className="shrink-0 border-b border-[var(--sidebar-divider)] px-5 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-sm font-bold text-white shadow-[0_4px_12px_-2px_rgba(37,99,235,0.32)]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white shadow-sm">
                   {userInitial}
                 </div>
                 <div className="min-w-0">
@@ -268,10 +271,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3.5 py-2 text-[15px] font-medium transition-all",
+                    "flex items-center gap-3 rounded-lg px-3.5 py-2 text-[15px] font-medium transition-colors",
                     active
-                      ? "bg-blue-700 text-white shadow-md shadow-blue-700/25"
-                      : "text-slate-600 hover:bg-blue-50 hover:text-slate-900"
+                      ? "bg-blue-600 text-white"
+                      : "bg-transparent text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                   )}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -324,8 +327,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
                       className={cn(
-                        "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium",
-                        active ? "bg-blue-700 text-white" : "hover:bg-blue-100/80"
+                        "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium",
+                        active ? "bg-blue-600 text-white" : "bg-transparent text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                       )}
                     >
                       <Icon className="h-4 w-4" />
@@ -347,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           {toastMsg && (
-            <div className="mx-4 mt-3 shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-medium text-blue-800 lg:mx-6">
+            <div className="mx-4 mt-3 shrink-0 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm lg:mx-6">
               {toastMsg}
             </div>
           )}

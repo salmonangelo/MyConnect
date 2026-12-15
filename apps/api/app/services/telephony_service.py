@@ -389,6 +389,8 @@ def _build_call_response(
     emp_name: str | None,
     rec_exists: bool,
     disp: CallDisposition | None,
+    *,
+    include_recording_url: bool = False,
 ) -> CallResponse:
     return CallResponse(
         id=call.id,
@@ -413,6 +415,10 @@ def _build_call_response(
         duration_seconds=call.duration_seconds,
         disposition_required=call.disposition_required,
         disposition_status=call.disposition_status,
+        is_ai_call=bool(call.is_ai_call),
+        ai_transcript=call.ai_transcript,
+        ai_extracted_json=call.ai_extracted_json,
+        recording_url=call.recording_url if include_recording_url else None,
         recording_available=rec_exists,
         disposition=(
             CallDispositionResponse(
@@ -421,6 +427,8 @@ def _build_call_response(
                 satisfaction_score=disp.satisfaction_score,
                 summary=disp.summary,
                 notes=disp.notes,
+                is_ai_auto_filled=bool(disp.is_ai_auto_filled),
+                followup_at=disp.followup_at,
                 submitted_by_user_id=disp.submitted_by_user_id,
                 created_at=disp.created_at,
             )
@@ -431,7 +439,9 @@ def _build_call_response(
     )
 
 
-async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
+async def _serialize_call(
+    db: AsyncSession, call: Call, *, include_recording_url: bool = False
+) -> CallResponse:
     cust_name = None
     if call.customer_id:
         cust_name = (
@@ -454,7 +464,14 @@ async def _serialize_call(db: AsyncSession, call: Call) -> CallResponse:
         await db.execute(select(CallDisposition).where(CallDisposition.call_id == call.id))
     ).scalar_one_or_none()
 
-    return _build_call_response(call, cust_name, emp_name, rec_exists, disp)
+    return _build_call_response(
+        call,
+        cust_name,
+        emp_name,
+        rec_exists,
+        disp,
+        include_recording_url=include_recording_url,
+    )
 
 
 async def initiate_outgoing_call(
@@ -690,6 +707,7 @@ async def apply_normalized_call_event(
                     storage = get_recording_storage()
                     obj_key = f"orgs/{locked_call.organization_id}/calls/{locked_call.id}/recording.{rec_fetch.extension}"
                     storage.put_bytes(obj_key, rec_fetch.audio_bytes, rec_fetch.mime_type)
+                    locked_call.recording_url = event.recording_source_url or obj_key
                     db.add(
                         CallRecording(
                             organization_id=locked_call.organization_id,
@@ -720,7 +738,43 @@ async def apply_normalized_call_event(
                         )
                     )
 
-    await db.commit()
+    if transition_applied and target_status == "completed" and locked_call.is_ai_call:
+        from app.integrations.ai.sarvam import generate_simulated_transcript
+        from app.services.ai_call_service import finalize_ai_call
+
+        ai_lead = (
+            await db.execute(select(Lead).where(Lead.id == locked_call.lead_id))
+            if locked_call.lead_id
+            else None
+        )
+        lead_obj = ai_lead.scalar_one_or_none() if ai_lead is not None else None
+        cust_name = "Lead"
+        if lead_obj:
+            cust_obj = (
+                await db.execute(select(Customer).where(Customer.id == lead_obj.customer_id))
+            ).scalar_one_or_none()
+            if cust_obj:
+                cust_name = cust_obj.full_name
+        raw_transcript = str(
+            event.raw_payload.get("Transcript")
+            or event.raw_payload.get("transcript")
+            or locked_call.ai_transcript
+            or generate_simulated_transcript(
+                lead_name=cust_name,
+                goal=lead_obj.goal if lead_obj else None,
+            )
+        )
+        await finalize_ai_call(
+            db,
+            call=locked_call,
+            lead=lead_obj,
+            customer_name=cust_name,
+            transcript=raw_transcript,
+            recording_ref=locked_call.recording_url or event.recording_source_url,
+            actor_user_id=locked_call.employee_user_id,
+        )
+    else:
+        await db.commit()
 
     if transition_applied:
         ws_event = "call.answered" if target_status == "connected" else f"call.{target_status}"
@@ -822,6 +876,15 @@ async def handle_exotel_status_webhook(
     if not call and custom_field:
         call = (
             await db.execute(select(Call).where(Call.id == custom_field).limit(1))
+        ).scalar_one_or_none()
+    if not call and custom_field:
+        call = (
+            await db.execute(
+                select(Call)
+                .where(Call.lead_id == custom_field, Call.is_ai_call.is_(True))
+                .order_by(Call.created_at.desc())
+                .limit(1)
+            )
         ).scalar_one_or_none()
     if not call:
         raise UnauthorizedError("Invalid webhook call reference or token")
@@ -1062,8 +1125,20 @@ async def list_calls(
         .limit(page_size)
     )
     rows = (await db.execute(data_stmt)).all()
+    include_rec_url = (
+        actor.role in (ROLE_SUPER_ADMIN, ROLE_BRANCH_ADMIN)
+        and actor.recording_access_authorized
+        and "recordings:read" in actor.permissions
+    )
     items = [
-        _build_call_response(call, cust_name, emp_name, rec_id is not None, disp)
+        _build_call_response(
+            call,
+            cust_name,
+            emp_name,
+            rec_id is not None,
+            disp,
+            include_recording_url=include_rec_url,
+        )
         for call, cust_name, emp_name, rec_id, disp in rows
     ]
     return PaginatedCallsResponse(items=items, total=total, page=page, page_size=page_size)
@@ -1080,7 +1155,12 @@ async def get_call_detail(db: AsyncSession, actor: ActorContext, call_id: str) -
     if not call:
         raise NotFoundError("Call not found in scope")
 
-    base = await _serialize_call(db, call)
+    include_rec_url = (
+        actor.role in (ROLE_SUPER_ADMIN, ROLE_BRANCH_ADMIN)
+        and actor.recording_access_authorized
+        and "recordings:read" in actor.permissions
+    )
+    base = await _serialize_call(db, call, include_recording_url=include_rec_url)
     legs = (
         await db.execute(select(CallLeg).where(CallLeg.call_id == call.id))
     ).scalars().all()
@@ -1137,21 +1217,35 @@ async def submit_disposition(
     existing = (
         await db.execute(select(CallDisposition).where(CallDisposition.call_id == call.id))
     ).scalar_one_or_none()
-    if existing:
+    if existing and not existing.is_ai_auto_filled:
         raise ConflictError("Disposition has already been recorded for this call")
 
-    disp = CallDisposition(
-        organization_id=call.organization_id,
-        branch_id=call.branch_id,
-        call_id=call.id,
-        lead_id=call.lead_id,
-        submitted_by_user_id=actor.user_id,
-        disposition=payload.disposition,
-        satisfaction_score=payload.satisfaction_score,
-        summary=payload.summary,
-        notes=payload.notes,
-    )
-    db.add(disp)
+    followup_dt = payload.follow_up.due_at if payload.follow_up else None
+    if followup_dt and followup_dt.tzinfo is None:
+        followup_dt = followup_dt.replace(tzinfo=UTC)
+
+    if existing:
+        existing.disposition = payload.disposition
+        existing.satisfaction_score = payload.satisfaction_score
+        existing.summary = payload.summary
+        existing.notes = payload.notes
+        existing.submitted_by_user_id = actor.user_id
+        if followup_dt is not None:
+            existing.followup_at = followup_dt
+    else:
+        disp = CallDisposition(
+            organization_id=call.organization_id,
+            branch_id=call.branch_id,
+            call_id=call.id,
+            lead_id=call.lead_id,
+            submitted_by_user_id=actor.user_id,
+            disposition=payload.disposition,
+            satisfaction_score=payload.satisfaction_score,
+            summary=payload.summary,
+            notes=payload.notes,
+            followup_at=followup_dt,
+        )
+        db.add(disp)
     call.disposition_status = "completed"
     call.disposition_required = False
 

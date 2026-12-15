@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     TELEPHONY_PROVIDER: str = "simulator"
     ALLOW_SIMULATED_TELEPHONY: bool = True
     EXOTEL_ALLOWED_IPS: str = ""
+    EXOTEL_ACCOUNT_SID: str = ""
+    EXOTEL_API_KEY: str = ""
+    EXOTEL_API_TOKEN: str = ""
+    EXOTEL_REGION: str = "in"
+    EXOTEL_STREAM_URL: str = ""
+    EXOTEL_VOICE_AI_ENABLED: bool = False
+    SARVAM_API_KEY: str = ""
+    SARVAM_API_BASE_URL: str = "https://api.sarvam.ai"
     RATE_LIMIT_LOGIN_PER_MIN: int = 30
 
     # AI Lead-Calling Agent & Sarvam AI settings

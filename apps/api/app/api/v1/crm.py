@@ -15,7 +15,8 @@ from app.schemas.crm import (
     LeadUpdate,
     PaginatedLeadsResponse,
 )
-from app.services import crm_service, import_service
+from app.schemas.telephony import AICallInitiateResponse
+from app.services import ai_call_service, crm_service, import_service
 
 router = APIRouter(tags=["crm"])
 
@@ -150,3 +151,20 @@ async def update_lead(
     db: AsyncSession = Depends(get_db),
 ):
     return await crm_service.update_lead(db, actor, lead_id, payload)
+
+
+@router.post("/leads/{lead_id}/ai-call", response_model=AICallInitiateResponse)
+async def trigger_ai_call(
+    lead_id: str,
+    actor: ActorContext = Depends(require_permissions("calls:initiate")),
+    db: AsyncSession = Depends(get_db),
+):
+    lead, _ = await crm_service.get_lead_in_scope(db, actor, lead_id)
+    return await ai_call_service.initiate_ai_call(
+        db,
+        lead.id,
+        actor.organization_id,
+        lead.branch_id,
+        actor=actor,
+        initiated_by_user_id=actor.user_id,
+    )

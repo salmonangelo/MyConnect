@@ -12,6 +12,7 @@ class BranchMetricItem(BaseModel):
     connected_calls: int
     total_duration_seconds: int
     avg_csat_score: float | None = None
+    ai_calls_count: int = 0
 
 
 class EmployeePerformanceItem(BaseModel):
@@ -68,6 +69,10 @@ class AnalyticsSummaryResponse(BaseModel):
     avg_time_to_first_call_minutes: float | None = None
     queued_unmatched_leads: int = 0
     queued_at_cap_leads: int = 0
+    ai_calls_total: int = 0
+    ai_calls_today: int = 0
+    ai_auto_filled_count: int = 0
+    ai_auto_fill_success_rate_pct: float = 0.0
     lead_funnel: list[FunnelItem]
     leads_by_goal: list[GoalMetricItem] = []
     branch_comparison: list[BranchMetricItem]

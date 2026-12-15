@@ -130,6 +130,10 @@ class Call(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     disposition_status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="not_required"
     )
+    is_ai_call: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    ai_transcript: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_extracted_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    recording_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
     legs: Mapped[list["CallLeg"]] = relationship(back_populates="call", lazy="raise")
     recording: Mapped["CallRecording | None"] = relationship(
@@ -215,6 +219,8 @@ class CallDisposition(Base, UUIDPrimaryKeyMixin):
     satisfaction_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_ai_auto_filled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    followup_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
 
     call: Mapped["Call"] = relationship(back_populates="disposition", lazy="raise")

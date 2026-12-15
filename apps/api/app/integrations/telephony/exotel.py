@@ -104,6 +104,51 @@ class ExotelProvider:
             raw_response=data,
         )
 
+    async def initiate_voice_ai_call(
+        self,
+        *,
+        from_e164: str,
+        to_e164: str,
+        caller_id_e164: str,
+        stream_url: str,
+        status_callback_url: str,
+        custom_field: str,
+        recording_enabled: bool = True,
+        recording_channels: str = "dual",
+    ) -> ProviderCallResult:
+        if not self.account_sid or not self.api_key or not self.api_token:
+            raise ValidationDomainError("Exotel account credentials are not configured")
+        if not stream_url:
+            raise ValidationDomainError("Exotel Voice AI STREAM_URL is not configured")
+
+        url = f"{self.base_url}/v1/Accounts/{self.account_sid}/Calls/connect.json"
+        form_data = {
+            "From": from_e164,
+            "To": to_e164,
+            "CallerId": caller_id_e164,
+            "StreamType": "bidirectional",
+            "StreamUrl": stream_url,
+            "Record": "true" if recording_enabled else "false",
+            "RecordingChannels": recording_channels,
+            "StatusCallback": status_callback_url,
+            "StatusCallbackContentType": "application/json",
+            "CustomField": custom_field,
+        }
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(url, data=form_data, auth=(self.api_key, self.api_token))
+            resp.raise_for_status()
+            data = resp.json()
+
+        call_obj = data.get("Call", data)
+        sid = str(call_obj.get("Sid") or call_obj.get("CallSid") or "")
+        raw_status = str(call_obj.get("Status") or "queued").lower()
+        return ProviderCallResult(
+            provider_name=self.provider_name,
+            provider_call_id=sid,
+            initial_status=_EXOTEL_STATUS_MAP.get(raw_status, "queued"),
+            raw_response=data,
+        )
+
     async def configure_or_resolve_incoming_route(
         self, req: IncomingRouteRequest
     ) -> IncomingRouteResolution:

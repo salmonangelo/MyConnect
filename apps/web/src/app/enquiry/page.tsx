@@ -73,11 +73,11 @@ export default function PublicEnquiryPage() {
   };
 
   return (
-    <main className="flex min-h-[100dvh] flex-col justify-between bg-[var(--background)] text-[var(--text-body)]">
+    <main className="flex min-h-[100dvh] flex-col justify-between bg-blue-50 text-[var(--text-body)]">
       <header className="border-b border-[var(--border)] bg-white px-4 py-4">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_4px_12px_-2px_rgba(37,99,235,0.32)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
               <Dumbbell className="h-5 w-5" />
             </div>
             <div>
@@ -163,7 +163,7 @@ export default function PublicEnquiryPage() {
                 {errorMsg && (
                   <div
                     role="alert"
-                    className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                    className="rounded-lg bg-red-600 px-3 py-2 text-xs font-medium text-white shadow-sm"
                   >
                     {errorMsg}
                   </div>

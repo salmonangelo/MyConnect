@@ -170,8 +170,31 @@ export interface CallDisposition {
   satisfaction_score?: number | null;
   summary?: string | null;
   notes: string | null;
+  is_ai_auto_filled?: boolean;
+  followup_at?: string | null;
   submitted_by_user_id: string;
   created_at: string;
+}
+
+export interface AIExtractedFields {
+  interest_level?: number;
+  preferred_callback_time?: string | null;
+  goal_confirmed?: string;
+  notes?: string;
+  lead_status?: string;
+  suggested_disposition?: string;
+}
+
+export interface AICallInitiateResponse {
+  call_id: string;
+  status: string;
+  provider: string;
+  call_status: string;
+  disposition_status: string;
+  recording_saved: boolean;
+  extracted?: AIExtractedFields | null;
+  fallback_used?: boolean;
+  message?: string | null;
 }
 
 export interface CallRecord {
@@ -197,6 +220,10 @@ export interface CallRecord {
   duration_seconds: number;
   disposition_required: boolean;
   disposition_status: string;
+  is_ai_call?: boolean;
+  ai_transcript?: string | null;
+  ai_extracted_json?: AIExtractedFields | null;
+  recording_url?: string | null;
   recording_available: boolean;
   disposition: CallDisposition | null;
   created_at: string;
@@ -285,6 +312,10 @@ export interface AnalyticsSummary {
   avg_time_to_first_call_minutes?: number | null;
   queued_unmatched_leads?: number;
   queued_at_cap_leads?: number;
+  ai_calls_total?: number;
+  ai_calls_today?: number;
+  ai_auto_filled_count?: number;
+  ai_auto_fill_success_rate_pct?: number;
   lead_funnel: Array<{ status: string; count: number }>;
   leads_by_goal?: Array<{ goal: string; count: number }>;
   branch_comparison: Array<{
@@ -298,6 +329,7 @@ export interface AnalyticsSummary {
     connected_calls: number;
     total_duration_seconds: number;
     avg_csat_score?: number | null;
+    ai_calls_count?: number;
   }>;
   employee_performance: Array<{
     user_id: string;

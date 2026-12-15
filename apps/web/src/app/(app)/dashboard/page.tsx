@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import {
   ArrowRight,
+  Bot,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -95,82 +96,134 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
+      <div
+        className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+          user?.role === "super_admin" || user?.role === "branch_admin"
+            ? "lg:grid-cols-5"
+            : "lg:grid-cols-4"
+        }`}
+      >
+        <Card className="border-blue-700 bg-blue-700 text-white">
           <CardHeader className="pb-1">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between text-blue-100/90">
               <span>{user?.role === "super_admin" ? "Active Branches & Leads" : "Scoped Leads"}</span>
-              <Users className="h-4 w-4 text-blue-700" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-800 text-white/90">
+                <Users className="h-4 w-4" />
+              </span>
             </CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.total_leads}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-[var(--muted-foreground)]">
+          <CardContent className="text-xs text-blue-100/90">
             {user?.role === "super_admin"
               ? `${analytics.total_branches} branches • ${analytics.total_employees} active agents`
               : `${analytics.converted_leads} converted (${analytics.conversion_rate_pct}%)`}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
           <CardHeader className="pb-1">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between text-blue-100/90">
               <span>Call Attempts vs Connected</span>
-              <PhoneCall className="h-4 w-4 text-emerald-600" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-white/90">
+                <PhoneCall className="h-4 w-4" />
+              </span>
             </CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.total_calls}{" "}
-              <span className="text-sm font-medium text-emerald-700">
+              <span className="text-sm font-medium text-blue-100/90">
                 / {analytics.answered_calls} connected
               </span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex items-center gap-3 text-xs text-[var(--muted-foreground)]">
+          <CardContent className="flex items-center gap-3 text-xs text-blue-100/90">
             <span className="inline-flex items-center gap-1">
-              <PhoneIncoming className="h-3 w-3 text-blue-600" />
+              <PhoneIncoming className="h-3 w-3 text-white/90" />
               {analytics.incoming_calls} in
             </span>
             <span className="inline-flex items-center gap-1">
-              <PhoneOutgoing className="h-3 w-3 text-[var(--text-body)]" />
+              <PhoneOutgoing className="h-3 w-3 text-blue-100/90" />
               {analytics.outgoing_calls} out
             </span>
             <span>{formatDuration(analytics.total_call_duration_seconds)} talk</span>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-emerald-600 bg-emerald-600 text-white">
           <CardHeader className="pb-1">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between text-emerald-100">
               <span>Lead Conversion Rate</span>
-              <CheckCircle2 className="h-4 w-4 text-blue-700" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-white/90">
+                <CheckCircle2 className="h-4 w-4" />
+              </span>
             </CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.conversion_rate_pct}%
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-[var(--muted-foreground)]">
+          <CardContent className="text-xs text-emerald-100">
             {analytics.converted_leads} converted out of {analytics.eligible_leads} eligible leads
           </CardContent>
         </Card>
 
-        <Card>
+        <Card
+          className={
+            analytics.overdue_followups > 0
+              ? "border-rose-600 bg-rose-600 text-white"
+              : "border-amber-500 bg-amber-500 text-white"
+          }
+        >
           <CardHeader className="pb-1">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription
+              className={`flex items-center justify-between ${
+                analytics.overdue_followups > 0 ? "text-rose-100" : "text-amber-50"
+              }`}
+            >
               <span>Follow-up SLA</span>
-              <CalendarClock className="h-4 w-4 text-amber-600" />
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-lg text-white/90 ${
+                  analytics.overdue_followups > 0 ? "bg-rose-700" : "bg-amber-600"
+                }`}
+              >
+                <CalendarClock className="h-4 w-4" />
+              </span>
             </CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.followup_completion_rate_pct}%
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-[var(--muted-foreground)]">
+          <CardContent
+            className={`text-xs ${
+              analytics.overdue_followups > 0 ? "text-rose-100" : "text-amber-50"
+            }`}
+          >
             {analytics.pending_followups} pending •{" "}
-            <span className={analytics.overdue_followups > 0 ? "font-semibold text-red-600" : ""}>
+            <span className="font-semibold text-white">
               {analytics.overdue_followups} overdue
             </span>
           </CardContent>
         </Card>
+
+        {(user?.role === "super_admin" || user?.role === "branch_admin") && (
+          <Card className="border-blue-700 bg-blue-700 text-white">
+            <CardHeader className="pb-1">
+              <CardDescription className="flex items-center justify-between text-blue-100/90">
+                <span>AI Calls</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-800 text-white/90">
+                  <Bot className="h-4 w-4" />
+                </span>
+              </CardDescription>
+              <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+                {analytics.ai_calls_today ?? 0}{" "}
+                <span className="text-sm font-medium text-blue-100/90">today</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-blue-100/90">
+              {analytics.ai_auto_fill_success_rate_pct ?? 0}% auto-fill rate ({analytics.ai_calls_total ?? 0} total)
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Central Telephony Two-Number Invariant Card for Super Admin */}
@@ -235,21 +288,7 @@ export default function DashboardPage() {
                   data={analytics.branch_comparison}
                   margin={{ top: 16, right: 16, left: 4, bottom: 16 }}
                 >
-                  <defs>
-                    <linearGradient id="dashboardStudioLeadsGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#1d4ed8" stopOpacity={1} />
-                      <stop offset="100%" stopColor="#60a5fa" stopOpacity={0.92} />
-                    </linearGradient>
-                    <linearGradient id="dashboardStudioCallsGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2563eb" stopOpacity={0.95} />
-                      <stop offset="100%" stopColor="#93c5fd" stopOpacity={0.88} />
-                    </linearGradient>
-                    <linearGradient id="dashboardStudioJoinedGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0284c7" stopOpacity={0.95} />
-                      <stop offset="100%" stopColor="#7dd3fc" stopOpacity={0.9} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid vertical={false} stroke="#e2e8f0" />
                   <XAxis
                     dataKey="branch_name"
                     tick={{ fontSize: 12, fill: "#475569", fontWeight: 500 }}
@@ -273,12 +312,12 @@ export default function DashboardPage() {
                       color: "#0f1f3d",
                       fontSize: "12px",
                     }}
-                    labelStyle={{ color: "#1d4ed8", fontWeight: 600, marginBottom: "2px" }}
+                    labelStyle={{ color: "#2563eb", fontWeight: 600, marginBottom: "2px" }}
                   />
                   <Bar
                     dataKey="total_leads"
                     name="Leads"
-                    fill="url(#dashboardStudioLeadsGradient)"
+                    fill="#2563eb"
                     barSize={24}
                     radius={[8, 8, 0, 0]}
                     isAnimationActive={false}
@@ -286,7 +325,7 @@ export default function DashboardPage() {
                   <Bar
                     dataKey="connected_calls"
                     name="Connected Calls"
-                    fill="url(#dashboardStudioCallsGradient)"
+                    fill="#60a5fa"
                     barSize={24}
                     radius={[8, 8, 0, 0]}
                     isAnimationActive={false}
@@ -294,7 +333,7 @@ export default function DashboardPage() {
                   <Bar
                     dataKey="converted_leads"
                     name="Joined"
-                    fill="url(#dashboardStudioJoinedGradient)"
+                    fill="#1d4ed8"
                     barSize={24}
                     radius={[8, 8, 0, 0]}
                     isAnimationActive={false}
@@ -307,13 +346,7 @@ export default function DashboardPage() {
                   data={analytics.lead_funnel}
                   margin={{ top: 16, right: 16, left: 4, bottom: 24 }}
                 >
-                  <defs>
-                    <linearGradient id="dashboardFunnelGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#1d4ed8" stopOpacity={1} />
-                      <stop offset="100%" stopColor="#60a5fa" stopOpacity={0.92} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid vertical={false} stroke="#e2e8f0" />
                   <XAxis
                     dataKey="status"
                     interval={0}
@@ -341,12 +374,12 @@ export default function DashboardPage() {
                       color: "#0f1f3d",
                       fontSize: "12px",
                     }}
-                    labelStyle={{ color: "#1d4ed8", fontWeight: 600, marginBottom: "2px" }}
+                    labelStyle={{ color: "#2563eb", fontWeight: 600, marginBottom: "2px" }}
                   />
                   <Bar
                     dataKey="count"
                     name="Leads"
-                    fill="url(#dashboardFunnelGradient)"
+                    fill="#2563eb"
                     barSize={30}
                     radius={[8, 8, 0, 0]}
                     isAnimationActive={false}
@@ -397,8 +430,8 @@ export default function DashboardPage() {
           <CardContent>
             <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                  <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                  <tr className="border-b border-[var(--border)] text-xs uppercase text-slate-700">
                     <th className="py-2.5 pr-4">Agent</th>
                     <th className="py-2.5 pr-4">Extension</th>
                     <th className="py-2.5 pr-4">Branch</th>
@@ -411,7 +444,7 @@ export default function DashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {analytics.employee_performance.map((emp) => (
-                    <tr key={emp.user_id} className="hover:bg-[var(--surface-subtle)]">
+                    <tr key={emp.user_id} className="hover:bg-blue-50/60">
                       <td className="py-2.5 pr-4 font-medium text-[var(--foreground)]">{emp.full_name}</td>
                       <td className="font-mono-telemetry py-2.5 pr-4 text-xs text-[var(--text-body)]">
                         {emp.extension || "—"}

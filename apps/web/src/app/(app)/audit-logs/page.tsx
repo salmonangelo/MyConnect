@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { Bot, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api-client";
 import type { AuditLogItem } from "@/lib/types";
@@ -27,7 +27,7 @@ export default function AuditLogsPage() {
   if (user?.role !== "super_admin") {
     return (
       <Card>
-        <CardContent className="py-12 text-center text-sm text-red-600">
+        <CardContent className="py-12 text-center text-sm text-rose-600">
           Audit logs are restricted to Super Admin.
         </CardContent>
       </Card>
@@ -51,6 +51,34 @@ export default function AuditLogsPage() {
         />
       </div>
 
+      {/* Audit Logs Summary Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Security Events Loaded</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {logs.length}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">AI Call Audit Entries</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {logs.filter((l) => l.action.includes("ai") || Boolean(l.metadata_json?.is_ai_call)).length}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card className="border-emerald-600 bg-emerald-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-emerald-100">Successful Actions</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {logs.filter((l) => l.status.toLowerCase() === "success" || l.status.toLowerCase() === "ok").length}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -65,8 +93,8 @@ export default function AuditLogsPage() {
           ) : (
             <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                  <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+                <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                  <tr className="border-b border-[var(--border)] text-xs uppercase text-slate-700">
                     <th className="py-2 pr-4">Timestamp</th>
                     <th className="py-2 pr-4">Action</th>
                     <th className="py-2 pr-4">Actor</th>
@@ -77,12 +105,20 @@ export default function AuditLogsPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
                   {logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[var(--surface-subtle)]">
+                    <tr key={log.id} className="hover:bg-blue-50/60">
                       <td className="py-2.5 pr-4 text-[var(--muted-foreground)] whitespace-nowrap">
                         {formatUtcToLocal(log.created_at)}
                       </td>
                       <td className="font-mono-telemetry py-2.5 pr-4 font-medium text-[var(--foreground)]">
-                        {log.action}
+                        <div className="flex items-center gap-2">
+                          <span>{log.action}</span>
+                          {(log.action.includes("ai") || Boolean(log.metadata_json?.is_ai_call)) && (
+                            <Badge variant="info" className="gap-1 px-1.5 py-0 text-[10px]">
+                              <Bot className="h-3 w-3" />
+                              AI
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 pr-4 text-[var(--text-body)]">{log.actor_name || "System"}</td>
                       <td className="font-mono-telemetry py-2.5 pr-4 text-[var(--text-body)]">

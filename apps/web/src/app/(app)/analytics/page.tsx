@@ -24,10 +24,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Select } from "@/components/ui/input";
 
 const OUTCOME_COLORS: Record<string, string> = {
-  Answered: "#10b981",
+  Answered: "#059669",
   Busy: "#f59e0b",
-  "No Answer": "#fb923c",
-  Missed: "#ef4444",
+  "No Answer": "#fbbf24",
+  Missed: "#e11d48",
   Failed: "#dc2626",
 };
 
@@ -282,21 +282,27 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card className="border-emerald-600 bg-emerald-600 text-white">
           <CardHeader className="pb-1">
-            <CardDescription>Avg Satisfaction (CSAT)</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardDescription className="flex items-center justify-between text-emerald-100">
+              <span>Avg Satisfaction (CSAT)</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-200" />
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.avg_csat_score !== null && analytics.avg_csat_score !== undefined
                 ? `${analytics.avg_csat_score} / 5`
                 : "N/A"}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
+        <Card className="border-blue-700 bg-blue-700 text-white">
           <CardHeader className="pb-1">
-            <CardDescription>Avg Time to First Call</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardDescription className="flex items-center justify-between text-blue-100/90">
+              <span>Avg Time to First Call</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-blue-200" />
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.avg_time_to_first_call_minutes !== null &&
               analytics.avg_time_to_first_call_minutes !== undefined
                 ? `${analytics.avg_time_to_first_call_minutes} min`
@@ -304,18 +310,38 @@ export default function AnalyticsPage() {
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
           <CardHeader className="pb-1">
-            <CardDescription>Queued (Unmatched Location)</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardDescription className="flex items-center justify-between text-blue-100/90">
+              <span>AI Calls (Auto-Fill)</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-blue-200" />
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {analytics.ai_calls_total ?? 0}{" "}
+              <span className="text-sm font-medium text-blue-100/90">
+                ({analytics.ai_auto_fill_success_rate_pct ?? 0}%)
+              </span>
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card className="border-amber-500 bg-amber-500 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="flex items-center justify-between text-amber-50">
+              <span>Queued (Unmatched Location)</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-100" />
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.queued_unmatched_leads ?? 0}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
+        <Card className="border-rose-600 bg-rose-600 text-white">
           <CardHeader className="pb-1">
-            <CardDescription>Queued (At Caller Cap)</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
+            <CardDescription className="flex items-center justify-between text-rose-100">
+              <span>Queued (At Caller Cap)</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-200" />
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {analytics.queued_at_cap_leads ?? 0}
             </CardTitle>
           </CardHeader>
@@ -341,13 +367,7 @@ export default function AnalyticsPage() {
                 data={analytics.lead_funnel}
                 margin={{ top: 18, right: 18, left: 8, bottom: 26 }}
               >
-                <defs>
-                  <linearGradient id="leadFunnelBarGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#1d4ed8" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#60a5fa" stopOpacity={0.92} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid vertical={false} stroke="#e2e8f0" />
                 <XAxis
                   dataKey="status"
                   interval={0}
@@ -381,7 +401,7 @@ export default function AnalyticsPage() {
                 <Bar
                   dataKey="count"
                   name="Leads"
-                  fill="url(#leadFunnelBarGradient)"
+                  fill="#2563eb"
                   barSize={32}
                   radius={[8, 8, 0, 0]}
                   isAnimationActive={false}
@@ -514,13 +534,7 @@ export default function AnalyticsPage() {
                     layout="vertical"
                     margin={{ top: 10, right: 24, left: 16, bottom: 10 }}
                   >
-                    <defs>
-                      <linearGradient id="leadsByGoalBarGradient" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.92} />
-                        <stop offset="100%" stopColor="#1d4ed8" stopOpacity={1} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid horizontal={false} stroke="#e2e8f0" />
                     <XAxis
                       type="number"
                       allowDecimals={false}
@@ -552,7 +566,7 @@ export default function AnalyticsPage() {
                     <Bar
                       dataKey="count"
                       name="Leads"
-                      fill="url(#leadsByGoalBarGradient)"
+                      fill="#2563eb"
                       barSize={24}
                       radius={[0, 8, 8, 0]}
                       isAnimationActive={false}
@@ -572,8 +586,8 @@ export default function AnalyticsPage() {
           <CardContent>
             <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                  <tr className="border-b border-[var(--border)] uppercase text-[var(--muted-foreground)]">
+                <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                  <tr className="border-b border-[var(--border)] uppercase text-slate-700">
                     <th className="py-2 pr-2">Consultant</th>
                     <th className="py-2 pr-2">Studio</th>
                     <th className="py-2 pr-2">Load / Cap</th>
@@ -582,7 +596,7 @@ export default function AnalyticsPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {analytics.employee_performance.map((emp) => (
-                    <tr key={emp.user_id} className="hover:bg-[var(--surface-subtle)]">
+                    <tr key={emp.user_id} className="hover:bg-blue-50/60">
                       <td className="py-2 pr-2 font-medium text-[var(--foreground)]">{emp.full_name}</td>
                       <td className="py-2 pr-2 text-[var(--text-body)]">{emp.branch_name || "—"}</td>
                       <td className="py-2 pr-2 font-mono-telemetry">
@@ -602,6 +616,49 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {user?.role === "super_admin" && analytics.branch_comparison.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-bold text-[var(--foreground)]">
+              Studio AI Calls &amp; Conversion Summary
+            </CardTitle>
+            <CardDescription className="text-[var(--text-body)]">
+              AI outbound calls, total leads, and trial conversion across branches
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                  <tr className="border-b border-[var(--border)] uppercase text-slate-700">
+                    <th className="py-2 pr-3">Studio</th>
+                    <th className="py-2 pr-3 text-right">AI Calls</th>
+                    <th className="py-2 pr-3 text-right">Total Calls</th>
+                    <th className="py-2 pr-3 text-right">Connected</th>
+                    <th className="py-2 pr-3 text-right">Leads</th>
+                    <th className="py-2 text-right">Conversion</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {analytics.branch_comparison.map((b) => (
+                    <tr key={b.branch_id} className="hover:bg-blue-50/60">
+                      <td className="py-2 pr-3 font-medium text-[var(--foreground)]">{b.branch_name}</td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry font-semibold text-blue-700">
+                        {b.ai_calls_count ?? 0}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry">{b.total_calls}</td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry">{b.connected_calls}</td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry">{b.total_leads}</td>
+                      <td className="py-2 text-right font-mono-telemetry">{b.conversion_rate_pct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

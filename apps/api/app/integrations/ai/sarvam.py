@@ -277,3 +277,14 @@ class SarvamAIProvider(BaseAIProvider):
             code="ai_bad_request",
             status_code=502,
         )
+
+
+# Compatibility re-exports for AI call script/extraction helpers used by ai_call_service
+from app.integrations.ai.call_script import (  # noqa: E402, F401
+    build_ai_call_prompt,
+    extract_fields_from_transcript,
+    extract_fields_with_sarvam,
+    generate_simulated_transcript,
+    map_interest_to_crm,
+    parse_preferred_callback_time,
+)

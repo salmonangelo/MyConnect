@@ -125,16 +125,57 @@ export default function RoutingAndQueuePage() {
       </div>
 
       {errMsg && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div role="alert" className="rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {errMsg}
         </div>
       )}
       {msg && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
+        <div className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           <CheckCircle2 className="h-4 w-4" />
           {msg}
         </div>
       )}
+
+      {/* Routing & Queue KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Active Studios</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {branches.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Geo-routing enabled locations</CardContent>
+        </Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Available Consultants</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {callers.filter((c) => !c.is_on_leave).length} / {callers.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Active capacity for lead allocation</CardContent>
+        </Card>
+        <Card
+          className={
+            queuedLeads.length > 0
+              ? "border-amber-500 bg-amber-500 text-white"
+              : "border-emerald-600 bg-emerald-600 text-white"
+          }
+        >
+          <CardHeader className="pb-1">
+            <CardDescription className={queuedLeads.length > 0 ? "text-amber-50" : "text-emerald-100"}>
+              Queued Leads
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {queuedLeads.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className={queuedLeads.length > 0 ? "text-xs text-amber-50" : "text-xs text-emerald-100"}>
+            {queuedLeads.length > 0 ? "Awaiting branch capacity or match" : "All leads routed cleanly"}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Studio Load Caps */}
       <Card>
@@ -193,8 +234,8 @@ export default function RoutingAndQueuePage() {
         <CardContent>
           <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+              <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                <tr className="border-b border-[var(--border)] text-xs uppercase text-slate-700">
                   <th className="py-2 pr-3">Consultant</th>
                   <th className="py-2 pr-3">Studio</th>
                   <th className="py-2 pr-3">Workload / Cap</th>
@@ -206,7 +247,7 @@ export default function RoutingAndQueuePage() {
                 {callers.map((c) => {
                   const perf = analytics?.employee_performance.find((p) => p.user_id === c.id);
                   return (
-                    <tr key={c.id} className="hover:bg-[var(--surface-subtle)]">
+                    <tr key={c.id} className="hover:bg-blue-50/60">
                       <td className="py-2.5 pr-3 font-medium text-[var(--foreground)]">
                         {c.full_name}{" "}
                         <span className="font-mono-telemetry text-xs text-[var(--muted-foreground)]">{c.extension}</span>

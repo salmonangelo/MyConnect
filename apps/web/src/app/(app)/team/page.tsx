@@ -152,15 +152,55 @@ export default function TeamManagementPage() {
       </div>
 
       {errMsg && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700">
+        <div role="alert" className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-medium text-white shadow-sm">
           {errMsg}
         </div>
       )}
       {msg && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-800">
+        <div className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white shadow-sm">
           {msg}
         </div>
       )}
+
+      {/* Team & Studio KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Studios &amp; Branches</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {branches.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Configured studio locations</CardContent>
+        </Card>
+        <Card className="border-blue-600 bg-blue-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Team Directory</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {users.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Users in branch scope</CardContent>
+        </Card>
+        <Card className="border-emerald-600 bg-emerald-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-emerald-100">Active Accounts</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {users.filter((u) => u.is_active).length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-emerald-100">Enabled extensions &amp; logins</CardContent>
+        </Card>
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Teams Configured</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {teams.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Assigned calling pods</CardContent>
+        </Card>
+      </div>
 
       {/* Branches Section */}
       <Card>
@@ -271,8 +311,8 @@ export default function TeamManagementPage() {
         <CardContent>
           <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+              <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                <tr className="border-b border-[var(--border)] text-xs uppercase text-slate-700">
                   <th className="py-2 pr-4">Name</th>
                   <th className="py-2 pr-4">Role</th>
                   <th className="py-2 pr-4">Branch</th>
@@ -284,7 +324,7 @@ export default function TeamManagementPage() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-[var(--surface-subtle)]">
+                  <tr key={u.id} className="hover:bg-blue-50/60">
                     <td className="py-2.5 pr-4">
                       <div className="font-medium text-[var(--foreground)]">{u.full_name}</div>
                       <div className="text-xs text-[var(--muted-foreground)]">{u.email}</div>

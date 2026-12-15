@@ -40,18 +40,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.theme-card {
-  background-color: var(--card);
-  color: var(--card-foreground);
-  border-color: var(--border);
-  box-shadow: var(--shadow-card);
-}
+@layer components {
+  .theme-card {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    border-color: var(--border);
+    box-shadow: var(--shadow-card);
+  }
 
-.theme-popover {
-  background-color: var(--card);
-  color: var(--card-foreground);
-  border-color: var(--border);
-  box-shadow: var(--shadow-popover);
+  .theme-popover {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    border-color: var(--border);
+    box-shadow: var(--shadow-popover);
+  }
 }
 
 .theme-sidebar {

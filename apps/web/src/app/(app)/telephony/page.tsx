@@ -132,12 +132,12 @@ export default function TelephonyConfigPage() {
       </div>
 
       {errMsg && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div role="alert" className="rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {errMsg}
         </div>
       )}
       {msg && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
+        <div className="rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {msg}
         </div>
       )}
@@ -145,7 +145,44 @@ export default function TelephonyConfigPage() {
       {isLoading ? (
         <div className="theme-card h-64 animate-pulse rounded-2xl border" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <>
+          {/* Telephony Status KPI Strip */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Card
+              className={
+                config?.is_active
+                  ? "border-emerald-600 bg-emerald-600 text-white"
+                  : "border-amber-500 bg-amber-500 text-white"
+              }
+            >
+              <CardHeader className="pb-1">
+                <CardDescription className={config?.is_active ? "text-emerald-100" : "text-amber-50"}>
+                  Provider Status
+                </CardDescription>
+                <CardTitle className="text-xl font-bold uppercase text-white">
+                  {config?.provider_type || "SIMULATOR"} • {config?.is_active ? "Active" : "Inactive"}
+                </CardTitle>
+              </CardHeader>
+            </Card>
+            <Card className="border-blue-700 bg-blue-700 text-white">
+              <CardHeader className="pb-1">
+                <CardDescription className="text-blue-100/90">Central Virtual Numbers</CardDescription>
+                <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+                  {config?.numbers.length ?? 0} / 2
+                </CardTitle>
+              </CardHeader>
+            </Card>
+            <Card className="border-blue-600 bg-blue-600 text-white">
+              <CardHeader className="pb-1">
+                <CardDescription className="text-blue-100/90">Call Recording</CardDescription>
+                <CardTitle className="text-xl font-bold uppercase text-white">
+                  {config?.recording_enabled ? `${config.recording_channels} channel` : "Disabled"}
+                </CardTitle>
+              </CardHeader>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Exact Two Numbers Card */}
           <Card>
             <CardHeader>
@@ -287,6 +324,7 @@ export default function TelephonyConfigPage() {
             </CardContent>
           </Card>
         </div>
+        </>
       )}
     </div>
   );

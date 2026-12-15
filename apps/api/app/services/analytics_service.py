@@ -12,6 +12,7 @@ from app.core.permissions import (
     ROLE_TEAM_LEADER,
 )
 from app.models.auth import EmployeeProfile, Role, User
+from app.models.base import utc_now
 from app.models.crm import Lead
 from app.models.operations import FollowUp
 from app.models.organization import Branch, TeamMember
@@ -248,6 +249,58 @@ async def get_analytics_summary(
             if is_conn:
                 emp_conn_cnt[emp_id] += cnt
 
+    # 3b. AI Calls aggregation (SQL GROUP BY preserving date/branch/tenant filters)
+    ai_stmt = apply_tenant_scope(
+        select(
+            Call.branch_id,
+            Call.status,
+            Call.disposition_status,
+            func.count(Call.id),
+        ),
+        Call,
+        actor,
+        owner_column="employee_user_id",
+    ).where(Call.is_ai_call.is_(True))
+    if actor.role == ROLE_SUPER_ADMIN and branch_id:
+        ai_stmt = ai_stmt.where(Call.branch_id == branch_id)
+    if df:
+        ai_stmt = ai_stmt.where(Call.created_at >= df)
+    if dt:
+        ai_stmt = ai_stmt.where(Call.created_at <= dt)
+    ai_groups = (
+        await db.execute(
+            ai_stmt.group_by(Call.branch_id, Call.status, Call.disposition_status)
+        )
+    ).all()
+
+    ai_calls_total = 0
+    ai_auto_filled_count = 0
+    branch_ai_calls_cnt: dict[str, int] = defaultdict(int)
+    for b_id, ai_status, disp_status, cnt in ai_groups:
+        ai_calls_total += cnt
+        if ai_status == "completed" and disp_status == "completed":
+            ai_auto_filled_count += cnt
+        if b_id:
+            branch_ai_calls_cnt[b_id] += cnt
+
+    today_start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
+    ai_today_stmt = apply_tenant_scope(
+        select(func.count(Call.id)),
+        Call,
+        actor,
+        owner_column="employee_user_id",
+    ).where(Call.is_ai_call.is_(True), Call.created_at >= today_start)
+    if actor.role == ROLE_SUPER_ADMIN and branch_id:
+        ai_today_stmt = ai_today_stmt.where(Call.branch_id == branch_id)
+    if df:
+        ai_today_stmt = ai_today_stmt.where(Call.created_at >= df)
+    if dt:
+        ai_today_stmt = ai_today_stmt.where(Call.created_at <= dt)
+    ai_calls_today = int((await db.execute(ai_today_stmt)).scalar_one() or 0)
+    ai_auto_fill_success_rate_pct = (
+        round((ai_auto_filled_count / ai_calls_total) * 100, 1) if ai_calls_total else 0.0
+    )
+
     # 4. Follow-ups aggregation (SQL GROUP BY)
     fu_stmt = apply_tenant_scope(
         select(FollowUp.assigned_to_user_id, FollowUp.status, func.count(FollowUp.id)),
@@ -347,6 +400,7 @@ async def get_analytics_summary(
                     connected_calls=branch_conn_cnt[b.id],
                     total_duration_seconds=branch_dur_sum[b.id],
                     avg_csat_score=round(branch_csat_sum[b.id] / b_csat_n, 2) if b_csat_n else None,
+                    ai_calls_count=branch_ai_calls_cnt[b.id],
                 )
             )
 
@@ -408,6 +462,10 @@ async def get_analytics_summary(
         avg_time_to_first_call_minutes=avg_time_to_first_call_minutes,
         queued_unmatched_leads=queued_unmatched_leads,
         queued_at_cap_leads=queued_at_cap_leads,
+        ai_calls_total=ai_calls_total,
+        ai_calls_today=ai_calls_today,
+        ai_auto_filled_count=ai_auto_filled_count,
+        ai_auto_fill_success_rate_pct=ai_auto_fill_success_rate_pct,
         lead_funnel=lead_funnel,
         leads_by_goal=leads_by_goal,
         branch_comparison=branch_comparison,

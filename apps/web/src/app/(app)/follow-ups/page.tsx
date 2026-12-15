@@ -91,10 +91,50 @@ export default function FollowUpsPage() {
       </div>
 
       {errorMsg && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700">
+        <div role="alert" className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-medium text-white shadow-sm">
           {errorMsg}
         </div>
       )}
+
+      {/* Follow-up SLA KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="border-blue-700 bg-blue-700 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-blue-100/90">Total Follow-ups</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {followups.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-blue-100/90">Scheduled reminders in view</CardContent>
+        </Card>
+        <Card className="border-amber-500 bg-amber-500 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-amber-50">Pending / Due</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {followups.filter((f) => ["Pending", "Due"].includes(f.status)).length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-amber-50">Awaiting agent callback</CardContent>
+        </Card>
+        <Card className="border-rose-600 bg-rose-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-rose-100">Overdue</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {followups.filter((f) => f.status === "Overdue").length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-rose-100">Past due SLA threshold</CardContent>
+        </Card>
+        <Card className="border-emerald-600 bg-emerald-600 text-white">
+          <CardHeader className="pb-1">
+            <CardDescription className="text-emerald-100">Completed</CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {followups.filter((f) => f.status === "Completed").length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-emerald-100">Closed callback tasks</CardContent>
+        </Card>
+      </div>
 
       {showCreate && (
         <Card>

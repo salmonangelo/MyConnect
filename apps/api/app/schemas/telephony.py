@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -134,6 +134,8 @@ class CallDispositionResponse(BaseModel):
     satisfaction_score: int | None = None
     summary: str | None = None
     notes: str | None = None
+    is_ai_auto_filled: bool = False
+    followup_at: datetime | None = None
     submitted_by_user_id: str
     created_at: datetime
 
@@ -168,9 +170,25 @@ class CallResponse(BaseModel):
     duration_seconds: int
     disposition_required: bool
     disposition_status: str
+    is_ai_call: bool = False
+    ai_transcript: str | None = None
+    ai_extracted_json: dict[str, Any] | None = None
+    recording_url: str | None = None
     recording_available: bool = False
     disposition: CallDispositionResponse | None = None
     created_at: datetime
+
+
+class AICallInitiateResponse(BaseModel):
+    call_id: str
+    status: str
+    provider: str
+    call_status: str
+    disposition_status: str
+    recording_saved: bool = False
+    extracted: dict[str, Any] | None = None
+    fallback_used: bool = False
+    message: str | None = None
 
 
 class CallDetailResponse(CallResponse):
