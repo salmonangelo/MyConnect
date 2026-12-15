@@ -25,6 +25,7 @@ from app.models.telephony import (
 )
 
 SEED_PASSWORD = "DemoPass@123!"
+DEMO_PASSWORD = SEED_PASSWORD  # backwards-compatible alias for integration tests
 
 CHENNAI_FIRST_NAMES = [
     "Karthik", "Vignesh", "Praveen", "Aravind", "Surya", "Harish", "Deepak", "Naveen",
