@@ -4,25 +4,26 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { PitchChrome } from "@/components/pitch/PitchChrome";
 import { PITCH_SCENES } from "@/components/pitch/pitch-data";
 import {
-  SceneCustomer,
-  SceneProblem,
-} from "@/components/pitch/SceneCustomerAndProblem";
+  Slide01Hook,
+  Slide02Crew,
+  Slide03Problem,
+  Slide04HowBig,
+  Slide05StoryForm,
+} from "@/components/pitch/SlidesPart1";
 import {
-  SceneGeoRouting,
-  SceneIntroduction,
-} from "@/components/pitch/SceneIntroAndMap";
+  Slide06StoryPeakInterest,
+  Slide07StoryInformedCaller,
+  Slide08OverallStructure,
+  Slide09Novelty,
+  Slide10BeyondGyms,
+} from "@/components/pitch/SlidesPart2";
 import {
-  SceneAIVoiceAgent,
-  SceneHumanTakeover,
-} from "@/components/pitch/SceneVoiceAndHandover";
-import {
-  SceneAccountability,
-  SceneCommandCenter,
-} from "@/components/pitch/SceneDashboardAndAccountability";
-import {
-  SceneBiggerOpportunity,
-  SceneClosing,
-} from "@/components/pitch/SceneOpportunityAndClosing";
+  Slide11DataProtection,
+  Slide12DeploymentCost,
+  Slide13BusinessModel,
+  Slide14PilotTransition,
+  Slide15Close,
+} from "@/components/pitch/SlidesPart3";
 
 interface ImpressInstance {
   init: () => void;
@@ -253,16 +254,21 @@ export default function PitchPage() {
         data-min-scale="0.35"
         data-perspective="1200"
       >
-        <SceneCustomer />
-        <SceneProblem />
-        <SceneIntroduction />
-        <SceneGeoRouting />
-        <SceneAIVoiceAgent />
-        <SceneHumanTakeover />
-        <SceneCommandCenter />
-        <SceneAccountability />
-        <SceneBiggerOpportunity />
-        <SceneClosing />
+        <Slide01Hook />
+        <Slide02Crew />
+        <Slide03Problem />
+        <Slide04HowBig />
+        <Slide05StoryForm />
+        <Slide06StoryPeakInterest />
+        <Slide07StoryInformedCaller />
+        <Slide08OverallStructure />
+        <Slide09Novelty />
+        <Slide10BeyondGyms />
+        <Slide11DataProtection />
+        <Slide12DeploymentCost />
+        <Slide13BusinessModel />
+        <Slide14PilotTransition />
+        <Slide15Close />
       </div>
     </div>
   );

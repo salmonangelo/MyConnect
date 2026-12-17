@@ -53,12 +53,12 @@ export function PitchChrome({
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:px-8">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] shadow-sm shadow-blue-600/25">
-              <span className="text-xs font-extrabold tracking-tight text-white">SC</span>
+              <span className="text-xs font-extrabold tracking-tight text-white">MC</span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-sm font-extrabold tracking-wide text-slate-900">SLAM CONNECT</span>
+              <span className="text-sm font-extrabold tracking-wide text-slate-900">MyConnect</span>
               <span className="hidden text-xs font-medium text-slate-500 sm:inline">
-                · StartupTN Interactive Story
+                · The Orchestrators
               </span>
             </div>
           </div>
@@ -66,7 +66,7 @@ export function PitchChrome({
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs md:flex">
             <span className="font-mono font-bold text-[#2563EB]">{current.number}</span>
             <span className="text-slate-400">/</span>
-            <span className="text-slate-500">10</span>
+            <span className="text-slate-500">{String(PITCH_SCENES.length).padStart(2, "0")}</span>
             <span className="mx-1 text-slate-300">|</span>
             <span className="font-semibold text-slate-800">{current.shortTitle}</span>
             <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 shadow-xs">
