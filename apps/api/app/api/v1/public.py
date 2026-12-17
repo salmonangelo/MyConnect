@@ -21,6 +21,7 @@ from app.models.telephony import Call, CallRecording, TelephonyNumber
 from app.schemas.ai_conversation import (
     AIBrowserVoiceSessionCreateRequest,
     AISendMessageRequest,
+    ExotelOutboundCallRequest,
 )
 from app.schemas.crm import PublicEnquiryRequest, PublicEnquiryResponse
 from app.services import ai_conversation_service, ai_voice_service, exotel_voice_service, routing_service
@@ -41,7 +42,9 @@ async def _trigger_zero_pii_exotel_call(lead_id: str) -> None:
                 bg_db, lead_id
             )
             await exotel_voice_service.initiate_exotel_outbound_call(
-                bg_db, actor, lead_id=lead.id
+                bg_db,
+                actor,
+                ExotelOutboundCallRequest(lead_id=lead.id),
             )
     except Exception as exc:
         logger.warning("public_enquiry_exotel_autocall_failed", lead_id=lead_id, error=str(exc))
