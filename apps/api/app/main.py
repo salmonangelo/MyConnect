@@ -114,7 +114,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_origin_regex=r"^https://slam-connect-pitch(?:-[a-z0-9-]+)?\.vercel\.app$",
+        allow_origin_regex=r"^(https://slam-connect-pitch(?:-[a-z0-9-]+)?\.vercel\.app|http://(?:localhost|127\.0\.0\.1):(?:3000|3010))$",
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=[
