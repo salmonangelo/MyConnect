@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Calls & Recordings",
+  title: "Call Logs",
   description: "Inspect branch call logs, outcomes, durations, and authorized call recordings.",
 };
 

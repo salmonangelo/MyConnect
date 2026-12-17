@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <main className="flex min-h-[100dvh] flex-col justify-between bg-blue-50 px-6 py-12 text-[var(--text-body)]">
-      <div className="theme-card mx-auto my-auto w-full max-w-xl rounded-2xl border p-8">
+      <div className="theme-card mx-auto my-auto w-full max-w-xl rounded-3xl border p-8">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
           {BRAND.orgName} • {BRAND.city}
         </div>

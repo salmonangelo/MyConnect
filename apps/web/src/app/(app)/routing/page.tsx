@@ -99,7 +99,7 @@ export default function RoutingAndQueuePage() {
       }),
     onSuccess: () => {
       setErrMsg(null);
-      setMsg("Lead assignment overridden and recorded in audit log.");
+      setMsg("Lead assignment overridden and recorded in activity log.");
       setOverrideLeadId("");
       setOverrideReason("");
       queryClient.invalidateQueries();
@@ -117,10 +117,10 @@ export default function RoutingAndQueuePage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
-          Studio Routing, Load Caps &amp; Queue
+          Lead Assignment
         </h1>
         <p className="text-sm text-[var(--muted-foreground)]">
-          Manage studio caller caps, consultant leave status, queued trial leads, and audited overrides.
+          Manage studio caller caps, consultant leave status, auto-assign next lead, and manual overrides.
         </p>
       </div>
 
@@ -138,41 +138,61 @@ export default function RoutingAndQueuePage() {
 
       {/* Routing & Queue KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="border-blue-700 bg-blue-700 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Active Studios</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Active Studios
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {branches.length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Geo-routing enabled locations</CardContent>
+            <p className="text-xs text-blue-100/90">Geo-routing enabled locations</p>
+          </CardContent>
         </Card>
-        <Card className="border-blue-600 bg-blue-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Available Consultants</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Available Consultants
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {callers.filter((c) => !c.is_on_leave).length} / {callers.length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Active capacity for lead allocation</CardContent>
+            <p className="text-xs text-blue-100/90">Active capacity for lead allocation</p>
+          </CardContent>
         </Card>
         <Card
           className={
             queuedLeads.length > 0
-              ? "border-amber-500 bg-amber-500 text-white"
-              : "border-emerald-600 bg-emerald-600 text-white"
+              ? "theme-card-solid flex min-h-[116px] flex-col justify-center border border-amber-700/35 bg-amber-500 text-slate-900 hover:-translate-y-0.5"
+              : "theme-card-solid flex min-h-[116px] flex-col justify-center border border-emerald-800/35 bg-emerald-600 text-white hover:-translate-y-0.5"
           }
         >
-          <CardHeader className="pb-1">
-            <CardDescription className={queuedLeads.length > 0 ? "text-amber-50" : "text-emerald-100"}>
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription
+              className={
+                queuedLeads.length > 0
+                  ? "text-xs font-semibold text-slate-900/80"
+                  : "text-xs font-medium text-emerald-100"
+              }
+            >
               Queued Leads
             </CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+            <CardTitle
+              className={`font-mono-telemetry text-2xl font-bold ${
+                queuedLeads.length > 0 ? "text-slate-900" : "text-white"
+              }`}
+            >
               {queuedLeads.length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className={queuedLeads.length > 0 ? "text-xs text-amber-50" : "text-xs text-emerald-100"}>
-            {queuedLeads.length > 0 ? "Awaiting branch capacity or match" : "All leads routed cleanly"}
+            <p
+              className={
+                queuedLeads.length > 0
+                  ? "text-xs font-medium text-slate-900/80"
+                  : "text-xs text-emerald-100"
+              }
+            >
+              {queuedLeads.length > 0 ? "Awaiting branch capacity or match" : "All leads routed cleanly"}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -185,7 +205,7 @@ export default function RoutingAndQueuePage() {
             Studio Default Caller Load Caps
           </CardTitle>
           <CardDescription>
-            Workload = open leads + pending follow-ups. Increasing a cap automatically drains queued leads.
+            Workload = open leads + pending follow-ups. Increasing a cap triggers Auto-assign next lead for waiting enquiries.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -384,7 +404,7 @@ export default function RoutingAndQueuePage() {
 
             <div className="space-y-1">
               <label htmlFor="ovr-reason" className="text-xs font-medium text-[var(--text-body)]">
-                Override Reason (Required for Audit Log)
+                Override Reason (Required for Activity Log)
               </label>
               <Input
                 id="ovr-reason"
