@@ -319,7 +319,7 @@ async def _resolve_exotel_ws_session(
                 await db.execute(select(AICallSession).where(AICallSession.id == raw_cf))
             ).scalar_one_or_none()
 
-    # 3. Fallback to most recent active exotel_voice session
+    # 3. Fallback to most recent unbound active exotel_voice session (never steal another CallSid's session)
     if sess is None:
         sess = (
             await db.execute(
@@ -327,6 +327,7 @@ async def _resolve_exotel_ws_session(
                 .where(
                     AICallSession.channel == "exotel_voice",
                     AICallSession.status == "active",
+                    AICallSession.tone_call_id.is_(None),
                 )
                 .order_by(AICallSession.created_at.desc())
                 .limit(1)
@@ -1219,7 +1220,11 @@ async def handle_exotel_voicebot_websocket(websocket: WebSocket) -> None:
                                     select(CallRecording).where(CallRecording.call_id == sess.call_id)
                                 )
                             ).scalar_one_or_none()
-                            if not rec:
+                            if rec:
+                                rec.file_size_bytes = len(wav_bytes)
+                                rec.duration_seconds = max(1, len(wav_bytes) // 16000)
+                                rec.availability_status = "available"
+                            else:
                                 db.add(
                                     CallRecording(
                                         id=new_uuid(),
@@ -1234,7 +1239,9 @@ async def handle_exotel_voicebot_websocket(websocket: WebSocket) -> None:
                                         availability_status="available",
                                     )
                                 )
+                            await db.flush()
                         except Exception as exc:
+                            await db.rollback()
                             logger.warning("exotel_ws_recording_save_failed", error=str(exc))
                     if sess.call_id:
                         call = (
