@@ -124,6 +124,9 @@ export async function apiFetch<T>(
   if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  if (!headers.has("ngrok-skip-browser-warning")) {
+    headers.set("ngrok-skip-browser-warning", "true");
+  }
 
   const resp = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
@@ -137,6 +140,9 @@ export async function apiFetch<T>(
       retryHeaders.set("Authorization", `Bearer ${newAccess}`);
       if (!(options.body instanceof FormData) && !retryHeaders.has("Content-Type")) {
         retryHeaders.set("Content-Type", "application/json");
+      }
+      if (!retryHeaders.has("ngrok-skip-browser-warning")) {
+        retryHeaders.set("ngrok-skip-browser-warning", "true");
       }
       const retryResp = await fetch(`${API_BASE_URL}${path}`, {
         ...options,
