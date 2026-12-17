@@ -116,6 +116,7 @@ async def initiate_exotel_outbound_call(
     payload: ExotelOutboundCallRequest,
     *,
     http_client: httpx.AsyncClient | None = None,
+    bypass_cooldown: bool = False,
 ) -> ExotelOutboundCallResponse:
     """Place a real outbound call via Exotel Calls/connect.json wired to the Voicebot Flow."""
     if "ai:sessions_run" not in actor.permissions:
@@ -135,14 +136,18 @@ async def initiate_exotel_outbound_call(
         )
 
     lead, customer = await get_lead_in_scope(db, actor, payload.lead_id)
-    await enforce_ai_call_eligibility(
-        db,
-        organization_id=actor.organization_id,
-        lead=lead,
-        customer=customer,
-        channel="exotel_voice",
-        actor=actor,
-    )
+    if bypass_cooldown:
+        if customer.do_not_call or not lead.consent_given:
+            raise ForbiddenError("Lead is not eligible for AI callback")
+    else:
+        await enforce_ai_call_eligibility(
+            db,
+            organization_id=actor.organization_id,
+            lead=lead,
+            customer=customer,
+            channel="exotel_voice",
+            actor=actor,
+        )
 
     detail, _, _, _ = await ai_conversation_service._start_ai_session(
         db,

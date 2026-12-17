@@ -39,19 +39,20 @@ async def _trigger_zero_pii_exotel_call(lead_id: str) -> None:
     try:
         async with AsyncSessionLocal() as bg_db:
             lead, _customer, actor, _branch_name, _caller_name = await _build_public_lead_actor(
-                bg_db, lead_id
+                bg_db, lead_id, check_window=False
             )
             await exotel_voice_service.initiate_exotel_outbound_call(
                 bg_db,
                 actor,
                 ExotelOutboundCallRequest(lead_id=lead.id),
+                bypass_cooldown=True,
             )
     except Exception as exc:
         logger.warning("public_enquiry_exotel_autocall_failed", lead_id=lead_id, error=str(exc))
 
 
 async def _build_public_lead_actor(
-    db: AsyncSession, lead_id: str
+    db: AsyncSession, lead_id: str, *, check_window: bool = True
 ) -> tuple[Lead, Customer, ActorContext, str | None, str | None]:
     lead = (await db.execute(select(Lead).where(Lead.id == lead_id))).scalar_one_or_none()
     if not lead:
@@ -68,7 +69,7 @@ async def _build_public_lead_actor(
         if lead.created_at.tzinfo is None
         else lead.created_at
     )
-    if now - created > timedelta(hours=2):
+    if check_window and now - created > timedelta(hours=2):
         raise ForbiddenError("Public demo call window expired for this enquiry")
 
     branch = (
