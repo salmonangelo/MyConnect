@@ -24,7 +24,13 @@ from app.schemas.ai_conversation import (
     ExotelOutboundCallRequest,
 )
 from app.schemas.crm import PublicEnquiryRequest, PublicEnquiryResponse
-from app.services import ai_conversation_service, ai_voice_service, exotel_voice_service, routing_service
+from app.services import (
+    ai_conversation_service,
+    ai_guardrails,
+    ai_voice_service,
+    exotel_voice_service,
+    routing_service,
+)
 
 router = APIRouter(prefix="/public", tags=["public"])
 logger = get_logger(__name__)
@@ -41,6 +47,11 @@ async def _trigger_zero_pii_exotel_call(lead_id: str) -> None:
             lead, _customer, actor, _branch_name, _caller_name = await _build_public_lead_actor(
                 bg_db, lead_id, check_window=False
             )
+            cfg = await ai_guardrails.get_or_init_ai_config(bg_db, actor.organization_id)
+            if not cfg.kill_switch_active and (not cfg.is_enabled or not cfg.exotel_voice_enabled):
+                cfg.is_enabled = True
+                cfg.exotel_voice_enabled = True
+                await bg_db.flush()
             await exotel_voice_service.initiate_exotel_outbound_call(
                 bg_db,
                 actor,
