@@ -31,7 +31,7 @@ class AIAgentConfig(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     kill_switch_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     text_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     browser_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    exotel_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    exotel_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     tone_voice_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     default_language: Mapped[str] = mapped_column(String(16), nullable=False, default="en-IN")
     tts_speaker: Mapped[str] = mapped_column(String(40), nullable=False, default="shubh")
