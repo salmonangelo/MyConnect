@@ -84,11 +84,6 @@ class Settings(BaseSettings):
     TONE_CALL_TOKEN_TTL_SECONDS: int = 180
     TONE_REQUEST_TIMEOUT: float = 15.0
 
-    # Twilio Programmable Voice + Media Streams
-    TWILIO_ACCOUNT_SID: str = ""
-    TWILIO_AUTH_TOKEN: str = ""
-    TWILIO_PHONE_NUMBER: str = ""
-
     @field_validator("TONE_ENVIRONMENT")
     @classmethod
     def _validate_tone_environment(cls, v: str) -> str:

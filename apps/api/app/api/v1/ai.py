@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,15 +20,12 @@ from app.schemas.ai_conversation import (
     ExotelOutboundCallResponse,
     ToneOutboundCallRequest,
     ToneOutboundCallResponse,
-    TwilioOutboundCallRequest,
-    TwilioOutboundCallResponse,
 )
 from app.services import (
     ai_conversation_service,
     ai_voice_service,
     exotel_voice_service,
     tone_ws_service,
-    twilio_voice_service,
 )
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -156,15 +153,6 @@ async def initiate_tone_ai_call(
     return await tone_ws_service.initiate_tone_outbound_call(db, actor, payload)
 
 
-@router.post("/voice/twilio/calls", response_model=TwilioOutboundCallResponse, status_code=201)
-async def initiate_twilio_ai_call(
-    payload: TwilioOutboundCallRequest,
-    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
-    db: AsyncSession = Depends(get_db),
-):
-    return await twilio_voice_service.initiate_twilio_outbound_call(db, actor, payload)
-
-
 @router.post("/voice/exotel/calls", response_model=ExotelOutboundCallResponse, status_code=201)
 async def initiate_exotel_ai_call(
     payload: ExotelOutboundCallRequest,
@@ -172,23 +160,3 @@ async def initiate_exotel_ai_call(
     db: AsyncSession = Depends(get_db),
 ):
     return await exotel_voice_service.initiate_exotel_outbound_call(db, actor, payload)
-
-
-@router.api_route("/voice/twilio/twiml", methods=["GET", "POST"])
-async def twilio_ai_twiml(token: str = Query(..., min_length=10)):
-    """Return TwiML connecting Twilio Media Streams to MyConnect's AI WebSocket."""
-    from html import escape
-    from app.core.config import get_settings
-    from app.integrations.tone.auth import verify_tone_call_auth_token
-
-    verify_tone_call_auth_token(token)
-    stream_url = twilio_voice_service._build_twilio_stream_wss_url(get_settings().PUBLIC_BASE_URL)
-    twiml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        "<Response><Connect>"
-        f'<Stream url="{escape(stream_url)}">'
-        f'<Parameter name="call_token" value="{escape(token)}" />'
-        "</Stream>"
-        "</Connect></Response>"
-    )
-    return Response(content=twiml, media_type="application/xml")

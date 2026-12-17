@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Start SLAM Connect
+Comment=Launch SLAM Connect Backend, Permanent ngrok Tunnel, and Next.js Frontend
+Exec=/home/luckycelestial/Pavithran/MyConnect/start-local.sh
+Path=/home/luckycelestial/Pavithran/MyConnect
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;

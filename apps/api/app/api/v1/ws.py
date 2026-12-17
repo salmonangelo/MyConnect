@@ -85,12 +85,6 @@ async def tone_media_websocket(
     await handle_tone_media_websocket(websocket, query_call_id=callId)
 
 
-@router.websocket("/ws/twilio/media")
-async def twilio_media_websocket(websocket: WebSocket):
-    """Inbound Twilio Media Streams WebSocket endpoint (8kHz mulaw bidirectional AI voice)."""
-    await handle_tone_media_websocket(websocket)
-
-
 @router.websocket("/ws/exotel/media")
 async def exotel_media_websocket(websocket: WebSocket):
     """Inbound Exotel Voicebot bidirectional WebSocket endpoint."""
