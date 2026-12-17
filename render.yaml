@@ -11,34 +11,42 @@ services:
       - key: APP_ENV
         value: production
       - key: DB_SSL
-        value: "true"
-      - key: TELEPHONY_PROVIDER
-        value: simulator
-      - key: ALLOW_SIMULATED_TELEPHONY
         value: "false"
-      - key: S3_REGION
-        value: auto
+      - key: DATABASE_URL
+        value: sqlite+aiosqlite:///./myconnect_local.db
+      - key: SYNC_DATABASE_URL
+        value: sqlite:///./myconnect_local.db
+      - key: REDIS_URL
+        value: ""
+      - key: TELEPHONY_PROVIDER
+        value: exotel
+      - key: ALLOW_SIMULATED_TELEPHONY
+        value: "true"
+      - key: AI_AGENT_GLOBAL_ENABLED
+        value: "true"
+      - key: AI_PROVIDER
+        value: gemini
+      - key: FRONTEND_URL
+        value: https://slam-connect-pitch.vercel.app
+      - key: CORS_ORIGINS
+        value: https://slam-connect-pitch.vercel.app,http://localhost:3000
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: TELEPHONY_ENCRYPTION_KEY
-        sync: false
-      - key: DATABASE_URL
-        sync: false
-      - key: SYNC_DATABASE_URL
-        sync: false
-      - key: REDIS_URL
-        sync: false
-      - key: FRONTEND_URL
-        sync: false
-      - key: CORS_ORIGINS
-        sync: false
+        generateValue: true
       - key: PUBLIC_BASE_URL
         sync: false
-      - key: S3_ENDPOINT_URL
+      - key: GEMINI_API_KEY
         sync: false
-      - key: S3_ACCESS_KEY
+      - key: EXOTEL_ACCOUNT_SID
         sync: false
-      - key: S3_SECRET_KEY
+      - key: EXOTEL_API_KEY
         sync: false
-      - key: S3_BUCKET_RECORDINGS
+      - key: EXOTEL_API_TOKEN
+        sync: false
+      - key: EXOTEL_SUBDOMAIN
+        value: api.exotel.com
+      - key: EXOTEL_APP_ID
+        sync: false
+      - key: EXOTEL_CALLER_ID
         sync: false
