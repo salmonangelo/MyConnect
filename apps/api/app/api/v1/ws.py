@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, WebSocketE
 
 from app.api.deps import build_actor_context
 from app.core.database import AsyncSessionLocal
+from app.services.exotel_voice_service import handle_exotel_voicebot_websocket
 from app.services.realtime_service import consume_ws_ticket, ws_manager
 from app.services.tone_ws_service import handle_tone_media_websocket
 
@@ -82,3 +83,15 @@ async def tone_media_websocket(
 ):
     """Inbound Tone BYO Voice Media Streams WebSocket endpoint."""
     await handle_tone_media_websocket(websocket, query_call_id=callId)
+
+
+@router.websocket("/ws/twilio/media")
+async def twilio_media_websocket(websocket: WebSocket):
+    """Inbound Twilio Media Streams WebSocket endpoint (8kHz mulaw bidirectional AI voice)."""
+    await handle_tone_media_websocket(websocket)
+
+
+@router.websocket("/ws/exotel/media")
+async def exotel_media_websocket(websocket: WebSocket):
+    """Inbound Exotel Voicebot bidirectional WebSocket endpoint."""
+    await handle_exotel_voicebot_websocket(websocket)

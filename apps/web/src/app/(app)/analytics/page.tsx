@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
@@ -14,9 +16,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Calendar, Download, RotateCcw } from "lucide-react";
+import {
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  RotateCcw,
+} from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { API_BASE_URL, apiFetch, getStoredTokens } from "@/lib/api-client";
+import { playClick, playError, playSuccess } from "@/lib/sound";
 import type { AnalyticsSummary, Branch } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,12 +33,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Select } from "@/components/ui/input";
 
 const OUTCOME_COLORS: Record<string, string> = {
-  Answered: "#10b981",
+  Answered: "#059669",
   Busy: "#f59e0b",
-  "No Answer": "#fb923c",
-  Missed: "#ef4444",
+  "No Answer": "#fbbf24",
+  Missed: "#e11d48",
   Failed: "#dc2626",
+  "In Progress": "#2563eb",
 };
+
+const FUNNEL_STAGE_ORDER = [
+  "New",
+  "Assigned",
+  "Contacted",
+  "Interested",
+  "Follow-up",
+  "Trial booked",
+  "Converted",
+  "Joined",
+  "Not Interested",
+  "Lost",
+];
 
 function formatReadableDate(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
@@ -72,11 +95,13 @@ function getTimeframeLabel(dateFrom: string, dateTo: string): string {
 
 export default function AnalyticsPage() {
   const { user, hasPermission } = useAuth();
+  const router = useRouter();
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [branchId, setBranchId] = useState("");
   const [filtersHydrated, setFiltersHydrated] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [showChartDetails, setShowChartDetails] = useState(false);
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -131,7 +156,10 @@ export default function AnalyticsPage() {
       const resp = await fetch(`${API_BASE_URL}/analytics/export?${params.toString()}`, {
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
       });
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        playError();
+        return;
+      }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -142,6 +170,9 @@ export default function AnalyticsPage() {
           : "myconnect-analytics.csv";
       a.click();
       URL.revokeObjectURL(url);
+      playSuccess();
+    } catch {
+      playError();
     } finally {
       setIsExporting(false);
     }
@@ -157,20 +188,84 @@ export default function AnalyticsPage() {
   };
 
   if (isLoading || !analytics) {
-    return <div className="theme-card h-80 animate-pulse rounded-2xl border" />;
+    return <div className="theme-card h-80 animate-pulse rounded-3xl border" />;
   }
 
-  const callOutcomes = [
-    { name: "Answered", value: analytics.answered_calls, color: OUTCOME_COLORS.Answered },
-    { name: "Busy", value: analytics.busy_calls, color: OUTCOME_COLORS.Busy },
-    { name: "No Answer", value: analytics.no_answer_calls, color: OUTCOME_COLORS["No Answer"] },
-    { name: "Missed", value: analytics.missed_calls, color: OUTCOME_COLORS.Missed },
-    { name: "Failed", value: analytics.failed_calls, color: OUTCOME_COLORS.Failed },
+  const baseOutcomes = [
+    { name: "Answered", value: Number(analytics.answered_calls ?? 0), color: OUTCOME_COLORS.Answered },
+    { name: "Busy", value: Number(analytics.busy_calls ?? 0), color: OUTCOME_COLORS.Busy },
+    { name: "No Answer", value: Number(analytics.no_answer_calls ?? 0), color: OUTCOME_COLORS["No Answer"] },
+    { name: "Missed", value: Number(analytics.missed_calls ?? 0), color: OUTCOME_COLORS.Missed },
+    { name: "Failed", value: Number(analytics.failed_calls ?? 0), color: OUTCOME_COLORS.Failed },
   ];
+  const totalCallAttempts = Number(analytics.total_calls ?? 0);
+  const outcomesKnownTotal = baseOutcomes.reduce((sum, item) => sum + item.value, 0);
+  const inProgressCalls = Math.max(0, totalCallAttempts - outcomesKnownTotal);
+  const navigateToOutcome = (outcomeName: string, fromChartSvg = false) => {
+    const slug = outcomeName.toLowerCase().replace(/\s+/g, "_");
+    if (fromChartSvg) playClick();
+    router.push(`/calls?outcome=${encodeURIComponent(slug)}`);
+  };
+
+  const navigateToStage = (stage: string, fromChartSvg = false) => {
+    if (fromChartSvg) playClick();
+    router.push(`/calls-leads?tab=leads&status=${encodeURIComponent(stage)}`);
+  };
+
+  const callOutcomes =
+    inProgressCalls > 0
+      ? [...baseOutcomes, { name: "In Progress", value: inProgressCalls, color: OUTCOME_COLORS["In Progress"] }]
+      : baseOutcomes;
   const callPieData = callOutcomes.filter((d) => d.value > 0);
-  const totalCallAttempts = analytics.total_calls;
   const connectRatePct =
-    totalCallAttempts > 0 ? Math.round((analytics.answered_calls / totalCallAttempts) * 100) : 0;
+    totalCallAttempts > 0 ? Math.round((Number(analytics.answered_calls ?? 0) / totalCallAttempts) * 100) : 0;
+
+  // Normalize funnel stages into canonical order with numeric counts
+  const rawFunnel = analytics.lead_funnel || [];
+  const funnelMap = new Map<string, number>();
+  for (const item of rawFunnel) {
+    const label = String(item.status || "Unknown");
+    funnelMap.set(label, (funnelMap.get(label) ?? 0) + Number(item.count ?? 0));
+  }
+  const leadFunnelData = Array.from(funnelMap.entries())
+    .map(([status, count]) => ({ status, count }))
+    .sort((a, b) => {
+      const idxA = FUNNEL_STAGE_ORDER.indexOf(a.status);
+      const idxB = FUNNEL_STAGE_ORDER.indexOf(b.status);
+      if (idxA === -1 && idxB === -1) return b.count - a.count;
+      if (idxA === -1) return 1;
+      if (idxB === -1) return -1;
+      return idxA - idxB;
+    });
+
+  // Explicit metric formatting with null/0 fallbacks -> "—"
+  const rawAvgCsat =
+    analytics.avg_csat_score ??
+    (analytics as unknown as { avg_csat?: number | null }).avg_csat ??
+    null;
+  const csatDisplay =
+    rawAvgCsat !== null && rawAvgCsat !== undefined && Number(rawAvgCsat) > 0
+      ? `${Number(rawAvgCsat).toFixed(1)} / 5`
+      : "—";
+
+  const rawTtfcSeconds = (analytics as unknown as { avg_time_to_first_call_seconds?: number | null })
+    .avg_time_to_first_call_seconds;
+  const rawTtfcMinutes =
+    analytics.avg_time_to_first_call_minutes ??
+    (typeof rawTtfcSeconds === "number" ? Math.round((rawTtfcSeconds / 60) * 10) / 10 : null);
+  const ttfcDisplay =
+    totalCallAttempts > 0 &&
+    rawTtfcMinutes !== null &&
+    rawTtfcMinutes !== undefined &&
+    Number(rawTtfcMinutes) > 0
+      ? `${Number(rawTtfcMinutes)} min`
+      : "—";
+
+  const aiCallsTotal = Number(analytics.ai_calls_total ?? 0);
+  const aiAutoFillRatePct = Number(analytics.ai_auto_fill_success_rate_pct ?? 0);
+  const queuedUnmatched = Number(analytics.queued_unmatched_leads ?? 0);
+  const queuedAtCap = Number(analytics.queued_at_cap_leads ?? 0);
+
   const goalData = (analytics.leads_by_goal || []).filter((g) => g.count > 0);
 
   return (
@@ -255,17 +350,16 @@ export default function AnalyticsPage() {
               </Select>
             </div>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleClearFilters}
-            disabled={!hasActiveFilters}
-            className="h-10"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Clear Filters
-          </Button>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+          )}
           {hasPermission("analytics:export") && (
             <Button
               type="button"
@@ -276,55 +370,132 @@ export default function AnalyticsPage() {
               className="h-10"
             >
               <Download className="h-3.5 w-3.5" />
-              {isExporting ? "Exporting..." : "Export CSV"}
+              {isExporting ? "Exporting..." : "Export"}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Avg Satisfaction (CSAT)</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
-              {analytics.avg_csat_score !== null && analytics.avg_csat_score !== undefined
-                ? `${analytics.avg_csat_score} / 5`
-                : "N/A"}
-            </CardTitle>
-          </CardHeader>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card className="theme-card-solid flex h-full min-h-[116px] flex-col justify-between border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex h-full flex-col items-start justify-between p-5 text-left sm:p-6">
+            <div>
+              <CardDescription className="mb-1.5 text-left text-xs font-medium text-white/85">
+                Avg Satisfaction (CSAT)
+              </CardDescription>
+              <CardTitle className="font-mono-telemetry text-left text-3xl font-bold leading-tight text-white">
+                {csatDisplay}
+              </CardTitle>
+            </div>
+            {csatDisplay === "—" && (
+              <p className="mt-1.5 text-left text-xs text-white/80">No ratings yet</p>
+            )}
+          </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Avg Time to First Call</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
-              {analytics.avg_time_to_first_call_minutes !== null &&
-              analytics.avg_time_to_first_call_minutes !== undefined
-                ? `${analytics.avg_time_to_first_call_minutes} min`
-                : "N/A"}
-            </CardTitle>
-          </CardHeader>
+        <Card className="theme-card-solid flex h-full min-h-[116px] flex-col justify-between border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex h-full flex-col items-start justify-between p-5 text-left sm:p-6">
+            <div>
+              <CardDescription className="mb-1.5 text-left text-xs font-medium text-white/85">
+                Avg Time to First Call
+              </CardDescription>
+              <CardTitle className="font-mono-telemetry text-left text-3xl font-bold leading-tight text-white">
+                {ttfcDisplay}
+              </CardTitle>
+            </div>
+            {ttfcDisplay === "—" && (
+              <p className="mt-1.5 text-left text-xs text-white/80">No call timing yet</p>
+            )}
+          </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Queued (Unmatched Location)</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
-              {analytics.queued_unmatched_leads ?? 0}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Queued (At Caller Cap)</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold">
-              {analytics.queued_at_cap_leads ?? 0}
-            </CardTitle>
-          </CardHeader>
-        </Card>
+        <Link
+          href="/calls"
+          data-sound="click"
+          onKeyDown={(e) => {
+            if (e.key === " ") {
+              e.preventDefault();
+              e.currentTarget.click();
+            }
+          }}
+          className="group block h-full rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2"
+        >
+          <Card className="theme-card-solid flex h-full min-h-[116px] cursor-pointer flex-col justify-between border border-blue-800/35 bg-blue-600 text-white group-hover:-translate-y-0.5">
+            <CardContent className="flex h-full flex-col items-start justify-between p-5 text-left sm:p-6">
+              <div>
+                <CardDescription className="mb-1.5 text-left text-xs font-medium text-white/85">
+                  AI Calls (Auto-Fill)
+                </CardDescription>
+                <CardTitle className="font-mono-telemetry text-left text-3xl font-bold leading-tight text-white">
+                  {aiCallsTotal > 0 ? (
+                    <>
+                      {aiCallsTotal}{" "}
+                      <span className="text-sm font-medium text-white/85">
+                        ({aiAutoFillRatePct}%)
+                      </span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </CardTitle>
+              </div>
+              {aiCallsTotal === 0 && (
+                <p className="mt-1.5 text-left text-xs text-white/80">No AI calls yet</p>
+              )}
+            </CardContent>
+          </Card>
+        </Link>
+        <Link
+          href={user?.role === "super_admin" ? "/routing" : "/calls-leads?tab=leads&queued=true"}
+          data-sound="click"
+          onKeyDown={(e) => {
+            if (e.key === " ") {
+              e.preventDefault();
+              e.currentTarget.click();
+            }
+          }}
+          className="group block h-full rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2"
+        >
+          <Card className="theme-card-solid flex h-full min-h-[116px] cursor-pointer flex-col justify-between border border-amber-700/35 bg-amber-500 text-slate-900 group-hover:-translate-y-0.5">
+            <CardContent className="flex h-full flex-col items-start justify-between p-5 text-left sm:p-6">
+              <div>
+                <CardDescription className="mb-1.5 text-left text-xs font-semibold text-slate-900/80">
+                  Queued (Unmatched Location)
+                </CardDescription>
+                <CardTitle className="font-mono-telemetry text-left text-3xl font-bold leading-tight text-slate-900">
+                  {queuedUnmatched}
+                </CardTitle>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link
+          href={user?.role === "super_admin" ? "/routing" : "/calls-leads?tab=leads&queued=true"}
+          data-sound="click"
+          onKeyDown={(e) => {
+            if (e.key === " ") {
+              e.preventDefault();
+              e.currentTarget.click();
+            }
+          }}
+          className="group block h-full rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2"
+        >
+          <Card className="theme-card-solid flex h-full min-h-[116px] cursor-pointer flex-col justify-between border border-rose-800/35 bg-rose-600 text-white group-hover:-translate-y-0.5">
+            <CardContent className="flex h-full flex-col items-start justify-between p-5 text-left sm:p-6">
+              <div>
+                <CardDescription className="mb-1.5 text-left text-xs font-medium text-white/85">
+                  Queued (At Caller Cap)
+                </CardDescription>
+                <CardTitle className="font-mono-telemetry text-left text-3xl font-bold leading-tight text-white">
+                  {queuedAtCap}
+                </CardTitle>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <Card className="border border-blue-500/10 shadow-[0_12px_28px_-6px_rgba(37,99,235,0.14),0_4px_12px_-4px_rgba(59,130,246,0.08)]">
+          <CardHeader className="flex flex-row items-start justify-between gap-4 p-5 pb-3 sm:p-6 sm:pb-3">
             <div>
               <CardTitle className="text-base font-bold text-[var(--foreground)]">
                 Leads by Goal &amp; Trial Stage
@@ -335,19 +506,24 @@ export default function AnalyticsPage() {
             </div>
             <Badge variant="info">{analytics.total_leads} Total Leads</Badge>
           </CardHeader>
-          <CardContent className="h-80 pt-2">
+          <CardContent className="h-80 p-5 pt-2 sm:p-6 sm:pt-2">
+            {leadFunnelData.length === 0 ? (
+              <div className="flex h-64 items-center justify-center text-xs text-[var(--muted-foreground)]">
+                — No lead funnel data in selected period
+              </div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={analytics.lead_funnel}
+                data={leadFunnelData}
                 margin={{ top: 18, right: 18, left: 8, bottom: 26 }}
               >
                 <defs>
-                  <linearGradient id="leadFunnelBarGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#1d4ed8" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#60a5fa" stopOpacity={0.92} />
+                  <linearGradient id="analyticsLeadBarGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#3b82f6" />
+                    <stop offset="100%" stopColor="#2563eb" />
                   </linearGradient>
                 </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid vertical={false} stroke="rgba(59, 130, 246, 0.09)" />
                 <XAxis
                   dataKey="status"
                   interval={0}
@@ -355,7 +531,7 @@ export default function AnalyticsPage() {
                   textAnchor="end"
                   height={60}
                   tick={{ fontSize: 11, fill: "#475569", fontWeight: 500 }}
-                  axisLine={{ stroke: "#94a3b8", strokeWidth: 1.5 }}
+                  axisLine={{ stroke: "#cbd5e1", strokeWidth: 1.25 }}
                   tickLine={false}
                 />
                 <YAxis
@@ -366,33 +542,50 @@ export default function AnalyticsPage() {
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: "rgba(59, 130, 246, 0.08)" }}
+                  cursor={{ fill: "rgba(59, 130, 246, 0.08)", radius: 8 }}
                   contentStyle={{
                     backgroundColor: "#ffffff",
                     borderColor: "#bfdbfe",
                     borderRadius: "12px",
-                    boxShadow: "var(--shadow-popover)",
+                    boxShadow: "0 12px 28px -6px rgba(37, 99, 235, 0.22)",
                     color: "#0f1f3d",
                     fontSize: "12px",
                   }}
                   labelStyle={{ color: "#1d4ed8", fontWeight: 600, marginBottom: "2px" }}
-                  formatter={(value) => [`${value ?? 0} Leads`, "Stage Count"]}
+                  formatter={(value) => [`${value ?? 0} Leads • Click bar to view`, "Stage Count"]}
                 />
                 <Bar
                   dataKey="count"
                   name="Leads"
-                  fill="url(#leadFunnelBarGradient)"
-                  barSize={32}
+                  fill="url(#analyticsLeadBarGradient)"
+                  background={{ fill: "rgba(59, 130, 246, 0.05)", radius: 8 }}
+                  barSize={30}
                   radius={[8, 8, 0, 0]}
+                  cursor="pointer"
+                  onClick={(barData) => {
+                    const payload = (barData?.payload ?? barData) as { status?: string } | undefined;
+                    if (payload?.status) {
+                      navigateToStage(payload.status, true);
+                    }
+                  }}
                   isAnimationActive={false}
-                />
+                >
+                  {leadFunnelData.map((entry) => (
+                    <Cell
+                      key={entry.status}
+                      fill="url(#analyticsLeadBarGradient)"
+                      className="cursor-pointer outline-none"
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <Card className="border border-blue-500/10 shadow-[0_12px_28px_-6px_rgba(37,99,235,0.14),0_4px_12px_-4px_rgba(59,130,246,0.08)]">
+          <CardHeader className="flex flex-row items-start justify-between gap-4 p-5 pb-3 sm:p-6 sm:pb-3">
             <div>
               <CardTitle className="text-base font-bold text-[var(--foreground)]">
                 Call Outcomes Breakdown
@@ -403,7 +596,7 @@ export default function AnalyticsPage() {
             </div>
             <Badge variant="success">{connectRatePct}% Connected</Badge>
           </CardHeader>
-          <CardContent className="flex min-h-[20rem] flex-col justify-between pt-2">
+          <CardContent className="flex min-h-[20rem] flex-col justify-between p-5 pt-2 sm:p-6 sm:pt-2">
             {callPieData.length === 0 ? (
               <div className="flex h-64 items-center justify-center text-xs text-[var(--muted-foreground)]">
                 No call events in selected window.
@@ -419,15 +612,28 @@ export default function AnalyticsPage() {
                         nameKey="name"
                         cx="50%"
                         cy="50%"
-                        innerRadius={62}
-                        outerRadius={92}
+                        innerRadius={58}
+                        outerRadius={94}
                         paddingAngle={3}
+                        cornerRadius={4}
                         stroke="#ffffff"
                         strokeWidth={2}
+                        cursor="pointer"
+                        onClick={(slice) => {
+                          const entry = slice as { name?: string; payload?: { name?: string } };
+                          const outcomeName = String(entry?.name ?? entry?.payload?.name ?? "");
+                          if (outcomeName) {
+                            navigateToOutcome(outcomeName, true);
+                          }
+                        }}
                         isAnimationActive={false}
                       >
                         {callPieData.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
+                          <Cell
+                            key={entry.name}
+                            fill={entry.color}
+                            className="cursor-pointer outline-none"
+                          />
                         ))}
                       </Pie>
                       <Tooltip
@@ -435,7 +641,7 @@ export default function AnalyticsPage() {
                           backgroundColor: "#ffffff",
                           borderColor: "#bfdbfe",
                           borderRadius: "12px",
-                          boxShadow: "var(--shadow-popover)",
+                          boxShadow: "0 12px 28px -6px rgba(37, 99, 235, 0.22)",
                           color: "#0f1f3d",
                           fontSize: "12px",
                         }}
@@ -443,40 +649,42 @@ export default function AnalyticsPage() {
                           const numeric = Number(value ?? 0);
                           const pct =
                             totalCallAttempts > 0 ? Math.round((numeric / totalCallAttempts) * 100) : 0;
-                          return [`${numeric} calls (${pct}%)`, String(name ?? "")];
+                          return [`${numeric} calls (${pct}%) • Click to view`, String(name ?? "")];
                         }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-2xl font-bold text-[var(--foreground)]">
+                    <span className="font-mono-telemetry text-3xl font-bold leading-none text-[var(--foreground)]">
                       {totalCallAttempts}
                     </span>
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted-foreground)]">
+                    <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                       Total Calls
                     </span>
                   </div>
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   {callOutcomes.map((item) => {
                     const pct =
                       totalCallAttempts > 0 ? Math.round((item.value / totalCallAttempts) * 100) : 0;
                     return (
-                      <div
+                      <button
                         key={item.name}
-                        className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs"
+                        type="button"
+                        onClick={() => navigateToOutcome(item.name, false)}
+                        aria-label={`View ${item.name} call logs (${item.value})`}
+                        title="Click to view matching calls"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                       >
-                        <span className="flex items-center gap-2 font-medium text-[var(--foreground)]">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          {item.name}
-                        </span>
-                        <span className="font-semibold text-[var(--text-body)]">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="font-medium text-[var(--foreground)]">{item.name}</span>
+                        <span className="font-mono-telemetry font-semibold text-[var(--text-body)]">
                           {item.value} ({pct}%)
                         </span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -486,6 +694,32 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
+      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+        <span className="text-xs font-medium text-[var(--muted-foreground)]">
+          Goals, team workload &amp; branch breakdown
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setShowChartDetails((v) => !v)}
+        >
+          {showChartDetails ? (
+            <>
+              Hide chart details
+              <ChevronUp className="h-3.5 w-3.5" />
+            </>
+          ) : (
+            <>
+              Show chart details
+              <ChevronDown className="h-3.5 w-3.5" />
+            </>
+          )}
+        </Button>
+      </div>
+
+      {showChartDetails && (
+      <>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -514,13 +748,7 @@ export default function AnalyticsPage() {
                     layout="vertical"
                     margin={{ top: 10, right: 24, left: 16, bottom: 10 }}
                   >
-                    <defs>
-                      <linearGradient id="leadsByGoalBarGradient" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.92} />
-                        <stop offset="100%" stopColor="#1d4ed8" stopOpacity={1} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid horizontal={false} stroke="#e2e8f0" />
                     <XAxis
                       type="number"
                       allowDecimals={false}
@@ -552,7 +780,7 @@ export default function AnalyticsPage() {
                     <Bar
                       dataKey="count"
                       name="Leads"
-                      fill="url(#leadsByGoalBarGradient)"
+                      fill="#2563eb"
                       barSize={24}
                       radius={[0, 8, 8, 0]}
                       isAnimationActive={false}
@@ -572,8 +800,8 @@ export default function AnalyticsPage() {
           <CardContent>
             <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                  <tr className="border-b border-[var(--border)] uppercase text-[var(--muted-foreground)]">
+                <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                  <tr className="border-b border-[var(--border)] uppercase text-slate-700">
                     <th className="py-2 pr-2">Consultant</th>
                     <th className="py-2 pr-2">Studio</th>
                     <th className="py-2 pr-2">Load / Cap</th>
@@ -582,7 +810,7 @@ export default function AnalyticsPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {analytics.employee_performance.map((emp) => (
-                    <tr key={emp.user_id} className="hover:bg-[var(--surface-subtle)]">
+                    <tr key={emp.user_id} className="hover:bg-blue-50/60">
                       <td className="py-2 pr-2 font-medium text-[var(--foreground)]">{emp.full_name}</td>
                       <td className="py-2 pr-2 text-[var(--text-body)]">{emp.branch_name || "—"}</td>
                       <td className="py-2 pr-2 font-mono-telemetry">
@@ -602,6 +830,51 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {user?.role === "super_admin" && analytics.branch_comparison.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-bold text-[var(--foreground)]">
+              Studio AI Calls &amp; Conversion Summary
+            </CardTitle>
+            <CardDescription className="text-[var(--text-body)]">
+              AI outbound calls, total leads, and trial conversion across branches
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                  <tr className="border-b border-[var(--border)] uppercase text-slate-700">
+                    <th className="py-2 pr-3">Studio</th>
+                    <th className="py-2 pr-3 text-right">AI Calls</th>
+                    <th className="py-2 pr-3 text-right">Total Calls</th>
+                    <th className="py-2 pr-3 text-right">Connected</th>
+                    <th className="py-2 pr-3 text-right">Leads</th>
+                    <th className="py-2 text-right">Conversion</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {analytics.branch_comparison.map((b) => (
+                    <tr key={b.branch_id} className="hover:bg-blue-50/60">
+                      <td className="py-2 pr-3 font-medium text-[var(--foreground)]">{b.branch_name}</td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry font-semibold text-blue-700">
+                        {b.ai_calls_count ?? 0}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry">{b.total_calls}</td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry">{b.connected_calls}</td>
+                      <td className="py-2 pr-3 text-right font-mono-telemetry">{b.total_leads}</td>
+                      <td className="py-2 text-right font-mono-telemetry">{b.conversion_rate_pct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+      </>
+      )}
     </div>
   );
 }

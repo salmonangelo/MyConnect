@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ActorContext, require_permissions
@@ -15,10 +16,20 @@ from app.schemas.ai_conversation import (
     AITakeoverRequest,
     AITurnResponse,
     AIVoiceTurnResponse,
+    ExotelOutboundCallRequest,
+    ExotelOutboundCallResponse,
     ToneOutboundCallRequest,
     ToneOutboundCallResponse,
+    TwilioOutboundCallRequest,
+    TwilioOutboundCallResponse,
 )
-from app.services import ai_conversation_service, ai_voice_service, tone_ws_service
+from app.services import (
+    ai_conversation_service,
+    ai_voice_service,
+    exotel_voice_service,
+    tone_ws_service,
+    twilio_voice_service,
+)
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -68,6 +79,26 @@ async def takeover_ai_session(
     db: AsyncSession = Depends(get_db),
 ):
     return await ai_conversation_service.takeover_session(db, actor, session_id, payload)
+
+
+class KnowledgeBasePayload(BaseModel):
+    content: str = Field(..., min_length=1, max_length=25000)
+
+
+@router.get("/knowledge-base", response_model=KnowledgeBasePayload)
+async def get_ai_knowledge_base(
+    actor: ActorContext = Depends(require_permissions("ai:config_read")),
+):
+    return KnowledgeBasePayload(content=exotel_voice_service.get_knowledge_base_text())
+
+
+@router.put("/knowledge-base", response_model=KnowledgeBasePayload)
+async def update_ai_knowledge_base(
+    payload: KnowledgeBasePayload,
+    actor: ActorContext = Depends(require_permissions("ai:config_write")),
+):
+    saved = exotel_voice_service.save_knowledge_base_text(payload.content)
+    return KnowledgeBasePayload(content=saved)
 
 
 @router.get("/config", response_model=AIAgentConfigResponse)
@@ -123,3 +154,41 @@ async def initiate_tone_ai_call(
     db: AsyncSession = Depends(get_db),
 ):
     return await tone_ws_service.initiate_tone_outbound_call(db, actor, payload)
+
+
+@router.post("/voice/twilio/calls", response_model=TwilioOutboundCallResponse, status_code=201)
+async def initiate_twilio_ai_call(
+    payload: TwilioOutboundCallRequest,
+    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await twilio_voice_service.initiate_twilio_outbound_call(db, actor, payload)
+
+
+@router.post("/voice/exotel/calls", response_model=ExotelOutboundCallResponse, status_code=201)
+async def initiate_exotel_ai_call(
+    payload: ExotelOutboundCallRequest,
+    actor: ActorContext = Depends(require_permissions("ai:sessions_run")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await exotel_voice_service.initiate_exotel_outbound_call(db, actor, payload)
+
+
+@router.api_route("/voice/twilio/twiml", methods=["GET", "POST"])
+async def twilio_ai_twiml(token: str = Query(..., min_length=10)):
+    """Return TwiML connecting Twilio Media Streams to MyConnect's AI WebSocket."""
+    from html import escape
+    from app.core.config import get_settings
+    from app.integrations.tone.auth import verify_tone_call_auth_token
+
+    verify_tone_call_auth_token(token)
+    stream_url = twilio_voice_service._build_twilio_stream_wss_url(get_settings().PUBLIC_BASE_URL)
+    twiml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<Response><Connect>"
+        f'<Stream url="{escape(stream_url)}">'
+        f'<Parameter name="call_token" value="{escape(token)}" />'
+        "</Stream>"
+        "</Connect></Response>"
+    )
+    return Response(content=twiml, media_type="application/xml")

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <main className="flex min-h-[100dvh] flex-col justify-between bg-[var(--background)] px-6 py-12 text-[var(--text-body)]">
-      <div className="theme-card mx-auto my-auto w-full max-w-xl rounded-2xl border p-8">
+    <main className="flex min-h-[100dvh] flex-col justify-between bg-blue-50 px-6 py-12 text-[var(--text-body)]">
+      <div className="theme-card mx-auto my-auto w-full max-w-xl rounded-3xl border p-8">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
           {BRAND.orgName} • {BRAND.city}
         </div>
@@ -25,7 +25,7 @@ export default function HomePage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href="/login"
-            className="inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 text-sm font-semibold text-white shadow-[0_4px_12px_-2px_rgba(37,99,235,0.32)] transition hover:from-blue-700 hover:to-blue-800"
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             Studio Staff Sign In
           </Link>
@@ -34,6 +34,12 @@ export default function HomePage() {
             className="inline-flex h-10 items-center justify-center rounded-xl border border-[var(--border)] bg-white px-5 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--surface-subtle)]"
           >
             Book a Free Trial
+          </Link>
+          <Link
+            href="/pitch"
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-900 bg-slate-900 px-5 text-sm font-semibold text-lime-300 transition hover:bg-slate-800"
+          >
+            StartupTN Pitch Story →
           </Link>
         </div>
       </div>

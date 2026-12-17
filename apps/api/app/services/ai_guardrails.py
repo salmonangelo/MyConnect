@@ -327,7 +327,15 @@ def _is_channel_enabled(cfg: AIAgentConfig, channel: str) -> bool:
     if channel == "exotel_voice":
         return cfg.exotel_voice_enabled
     if channel == "tone_voice":
-        return get_settings().TONE_VOICE_ENABLED and cfg.tone_voice_enabled
+        settings = get_settings()
+        twilio_ready = bool(
+            getattr(settings, "TWILIO_ACCOUNT_SID", "")
+            and getattr(settings, "TWILIO_AUTH_TOKEN", "")
+            and getattr(settings, "TWILIO_PHONE_NUMBER", "")
+        )
+        return (settings.TONE_VOICE_ENABLED and cfg.tone_voice_enabled) or (
+            twilio_ready and (cfg.tone_voice_enabled or cfg.browser_voice_enabled)
+        )
     return False
 
 

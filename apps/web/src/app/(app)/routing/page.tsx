@@ -99,7 +99,7 @@ export default function RoutingAndQueuePage() {
       }),
     onSuccess: () => {
       setErrMsg(null);
-      setMsg("Lead assignment overridden and recorded in audit log.");
+      setMsg("Lead assignment overridden and recorded in activity log.");
       setOverrideLeadId("");
       setOverrideReason("");
       queryClient.invalidateQueries();
@@ -117,24 +117,85 @@ export default function RoutingAndQueuePage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
-          Studio Routing, Load Caps &amp; Queue
+          Lead Assignment
         </h1>
         <p className="text-sm text-[var(--muted-foreground)]">
-          Manage studio caller caps, consultant leave status, queued trial leads, and audited overrides.
+          Manage studio caller caps, consultant leave status, auto-assign next lead, and manual overrides.
         </p>
       </div>
 
       {errMsg && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div role="alert" className="rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {errMsg}
         </div>
       )}
       {msg && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
+        <div className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           <CheckCircle2 className="h-4 w-4" />
           {msg}
         </div>
       )}
+
+      {/* Routing & Queue KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Active Studios
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {branches.length}
+            </CardTitle>
+            <p className="text-xs text-blue-100/90">Geo-routing enabled locations</p>
+          </CardContent>
+        </Card>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Available Consultants
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+              {callers.filter((c) => !c.is_on_leave).length} / {callers.length}
+            </CardTitle>
+            <p className="text-xs text-blue-100/90">Active capacity for lead allocation</p>
+          </CardContent>
+        </Card>
+        <Card
+          className={
+            queuedLeads.length > 0
+              ? "theme-card-solid flex min-h-[116px] flex-col justify-center border border-amber-700/35 bg-amber-500 text-slate-900 hover:-translate-y-0.5"
+              : "theme-card-solid flex min-h-[116px] flex-col justify-center border border-emerald-800/35 bg-emerald-600 text-white hover:-translate-y-0.5"
+          }
+        >
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription
+              className={
+                queuedLeads.length > 0
+                  ? "text-xs font-semibold text-slate-900/80"
+                  : "text-xs font-medium text-emerald-100"
+              }
+            >
+              Queued Leads
+            </CardDescription>
+            <CardTitle
+              className={`font-mono-telemetry text-2xl font-bold ${
+                queuedLeads.length > 0 ? "text-slate-900" : "text-white"
+              }`}
+            >
+              {queuedLeads.length}
+            </CardTitle>
+            <p
+              className={
+                queuedLeads.length > 0
+                  ? "text-xs font-medium text-slate-900/80"
+                  : "text-xs text-emerald-100"
+              }
+            >
+              {queuedLeads.length > 0 ? "Awaiting branch capacity or match" : "All leads routed cleanly"}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Studio Load Caps */}
       <Card>
@@ -144,7 +205,7 @@ export default function RoutingAndQueuePage() {
             Studio Default Caller Load Caps
           </CardTitle>
           <CardDescription>
-            Workload = open leads + pending follow-ups. Increasing a cap automatically drains queued leads.
+            Workload = open leads + pending follow-ups. Increasing a cap triggers Auto-assign next lead for waiting enquiries.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -193,8 +254,8 @@ export default function RoutingAndQueuePage() {
         <CardContent>
           <div className="max-h-[calc(100vh-300px)] overflow-x-auto overflow-y-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-[var(--card)]">
-                <tr className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
+              <thead className="sticky top-0 z-10 bg-blue-50 text-slate-700">
+                <tr className="border-b border-[var(--border)] text-xs uppercase text-slate-700">
                   <th className="py-2 pr-3">Consultant</th>
                   <th className="py-2 pr-3">Studio</th>
                   <th className="py-2 pr-3">Workload / Cap</th>
@@ -206,7 +267,7 @@ export default function RoutingAndQueuePage() {
                 {callers.map((c) => {
                   const perf = analytics?.employee_performance.find((p) => p.user_id === c.id);
                   return (
-                    <tr key={c.id} className="hover:bg-[var(--surface-subtle)]">
+                    <tr key={c.id} className="hover:bg-blue-50/60">
                       <td className="py-2.5 pr-3 font-medium text-[var(--foreground)]">
                         {c.full_name}{" "}
                         <span className="font-mono-telemetry text-xs text-[var(--muted-foreground)]">{c.extension}</span>
@@ -343,7 +404,7 @@ export default function RoutingAndQueuePage() {
 
             <div className="space-y-1">
               <label htmlFor="ovr-reason" className="text-xs font-medium text-[var(--text-body)]">
-                Override Reason (Required for Audit Log)
+                Override Reason (Required for Activity Log)
               </label>
               <Input
                 id="ovr-reason"

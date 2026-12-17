@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     TELEPHONY_PROVIDER: str = "simulator"
     ALLOW_SIMULATED_TELEPHONY: bool = True
     EXOTEL_ALLOWED_IPS: str = ""
+    EXOTEL_ACCOUNT_SID: str = ""
+    EXOTEL_API_KEY: str = ""
+    EXOTEL_API_TOKEN: str = ""
+    EXOTEL_SUBDOMAIN: str = "api.exotel.com"
+    EXOTEL_FLOW_ID: str = ""
+    EXOTEL_CALLER_ID: str = ""
     RATE_LIMIT_LOGIN_PER_MIN: int = 30
 
     # AI Lead-Calling Agent & Sarvam AI settings
@@ -64,6 +70,7 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
     GROQ_CHAT_MODEL: str = "openai/gpt-oss-20b"
+    GEMINI_API_KEY: str = ""
     AI_DEFAULT_MAX_ATTEMPTS_PER_LEAD: int = 3
     AI_DEFAULT_COOLDOWN_MINUTES: int = 60
 
@@ -76,6 +83,11 @@ class Settings(BaseSettings):
     TONE_DEFAULT_NUMBER_ID: str = ""
     TONE_CALL_TOKEN_TTL_SECONDS: int = 180
     TONE_REQUEST_TIMEOUT: float = 15.0
+
+    # Twilio Programmable Voice + Media Streams
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_PHONE_NUMBER: str = ""
 
     @field_validator("TONE_ENVIRONMENT")
     @classmethod

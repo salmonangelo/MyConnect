@@ -85,6 +85,7 @@ class PublicEnquiryRequest(BaseModel):
 class PublicEnquiryResponse(BaseModel):
     status: str
     reference_id: str
+    ai_call_triggered: bool = False
 
 
 class LeadResponse(BaseModel):

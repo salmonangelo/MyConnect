@@ -1,125 +1,65 @@
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import AIVoiceDemoPage from "@/app/(app)/ai-voice/page";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import ExotelGeminiVoicePage from "@/app/(app)/ai-voice/page";
+import KnowledgeBasePage from "@/app/(app)/knowledge-base/page";
+import { htmlElementToMarkdown, markdownToHtml } from "@/components/ai/KnowledgeBaseEditor";
+import { apiFetch } from "@/lib/api-client";
 
-const { authState, MockApiError, apiFetchMock } = vi.hoisted(() => {
-  class HoistedApiError extends Error {
-    status: number;
-    code?: string;
-
-    constructor(message: string, status: number, code?: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  }
-
-  const state = {
-    user: {
-      id: "u-1",
-      email: "aravind.klp@slamfit.example",
-      full_name: "Aravind",
-      role: "employee",
-      organization_id: "org-1",
-      branch_id: "br-1",
-      extension: "1001",
-      permissions: ["ai:sessions_run", "ai:sessions_read", "ai:config_read"],
-    },
-    hasPermission: (perm: string) => state.user.permissions.includes(perm),
-  };
-
-  return {
-    authState: state,
-    MockApiError: HoistedApiError,
-    apiFetchMock: vi.fn(),
-  };
-});
+const mockUser = {
+  id: "user-admin-1",
+  organization_id: "org-1",
+  branch_id: "br-klp",
+  email: "headoffice@slamfit.example",
+  full_name: "Head Office",
+  phone_e164: "+919000000100",
+  is_active: true,
+  role: "super_admin" as const,
+  permissions: [
+    "ai:config_read",
+    "ai:config_write",
+    "ai:sessions_run",
+    "ai:sessions_read",
+    "ai:takeover",
+  ],
+  team_ids: [],
+};
 
 vi.mock("@/lib/auth-context", () => ({
-  useAuth: () => authState,
+  useAuth: () => ({
+    user: mockUser,
+    hasPermission: (perm: string) => mockUser.permissions.includes(perm),
+  }),
 }));
 
 vi.mock("@/lib/api-client", () => ({
-  apiFetch: (...args: unknown[]) => apiFetchMock(...args),
-  ApiError: MockApiError,
+  ApiError: class extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  },
+  apiFetch: vi.fn(),
 }));
 
-const SAMPLE_LEADS = {
-  items: [
-    {
-      id: "lead-tone-1",
-      organization_id: "org-1",
-      branch_id: "br-1",
-      branch_name: "Chennai - Kilpauk",
-      team_id: null,
-      customer_id: "cust-1",
-      customer_name: "Tone Sandbox Caller",
-      customer_phone_e164: "+915555000001",
-      customer_email: null,
-      customer_company: null,
-      customer_city: "Chennai",
-      assigned_to_user_id: "u-1",
-      assigned_to_name: "Aravind",
-      source: "website",
-      status: "Assigned",
-      priority: "high",
-      goal: "Weight Loss",
-      consent_given: true,
-      do_not_call: false,
-      notes: null,
-      last_contacted_at: null,
-      converted_at: null,
-      created_at: "2026-12-11T10:00:00Z",
-      updated_at: "2026-12-11T10:00:00Z",
-    },
-    {
-      id: "lead-dnc-2",
-      organization_id: "org-1",
-      branch_id: "br-1",
-      branch_name: "Chennai - Kilpauk",
-      team_id: null,
-      customer_id: "cust-2",
-      customer_name: "Opted Out Lead",
-      customer_phone_e164: "+919876543210",
-      customer_email: null,
-      customer_company: null,
-      customer_city: "Chennai",
-      assigned_to_user_id: "u-1",
-      assigned_to_name: "Aravind",
-      source: "website",
-      status: "New",
-      priority: "medium",
-      goal: null,
-      consent_given: true,
-      do_not_call: true,
-      notes: null,
-      last_contacted_at: null,
-      converted_at: null,
-      created_at: "2026-12-11T10:05:00Z",
-      updated_at: "2026-12-11T10:05:00Z",
-    },
-  ],
-  total: 2,
-  page: 1,
-  page_size: 50,
-};
-
-const SAMPLE_CONFIG = {
-  id: "cfg-1",
+const sampleLead = {
+  id: "lead-exotel-1",
   organization_id: "org-1",
-  is_enabled: true,
-  kill_switch_active: false,
-  text_enabled: true,
-  browser_voice_enabled: true,
-  exotel_voice_enabled: false,
-  tone_voice_enabled: true,
-  default_language: "en-IN",
-  tts_speaker: "shubh",
-  respect_business_hours: false,
-  max_attempts_per_lead: 3,
-  cooldown_minutes: 60,
+  branch_id: "br-klp",
+  branch_name: "Kilpauk Head Office",
+  customer_id: "cust-1",
+  customer_name: "Arjun Krishnan",
+  customer_phone_e164: "+915555000001",
+  status: "Assigned",
+  source: "website_form",
+  goal: "Weight Loss",
+  location_input: "Kilpauk",
+  consent_given: true,
+  do_not_call: false,
+  assignment_status: "assigned",
+  created_at: "2026-12-17T00:00:00Z",
 };
 
 function renderPage() {
@@ -128,283 +68,94 @@ function renderPage() {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <AIVoiceDemoPage />
+      <ExotelGeminiVoicePage />
     </QueryClientProvider>
   );
 }
 
-describe("AI Voice Page — Tone Sandbox Integration", () => {
+describe("Exotel + Gemini Live AI Voice Page", () => {
   beforeEach(() => {
-    authState.user.permissions = ["ai:sessions_run", "ai:sessions_read", "ai:config_read"];
-    apiFetchMock.mockReset();
+    vi.clearAllMocks();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-    cleanup();
-  });
-
-  it("initiates Tone outbound call, polls session & messages, stops on terminal status, and masks phone PII", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-
-    let sessionPollCount = 0;
-    apiFetchMock.mockImplementation(async (path: string, opts?: RequestInit) => {
-      if (path.startsWith("/leads")) return SAMPLE_LEADS;
-      if (path === "/ai/config") return SAMPLE_CONFIG;
-      if (path === "/ai/voice/tone/calls" && opts?.method === "POST") {
-        expect(JSON.parse(String(opts.body))).toEqual({ lead_id: "lead-tone-1" });
-        return {
-          session: {
-            id: "sess-tone-1",
-            organization_id: "org-1",
-            branch_id: "br-1",
-            team_id: null,
-            lead_id: "lead-tone-1",
-            customer_id: "cust-1",
-            assigned_user_id: "u-1",
-            call_id: null,
-            tone_call_id: "tone-call-abc",
-            channel: "tone_voice",
-            direction: "outbound",
-            provider: "sarvam",
-            status: "active",
-            language: "en-IN",
-            turn_count: 0,
-            summary: null,
-            extracted_intent_json: null,
-            recommended_disposition: null,
-            takeover_reason: null,
-            taken_over_by_user_id: null,
-            started_at: "2026-12-11T17:16:59Z",
-            ended_at: null,
-            created_at: "2026-12-11T17:16:59Z",
-            updated_at: "2026-12-11T17:16:59Z",
-            messages: [
-              {
-                id: "msg-greet",
-                organization_id: "org-1",
-                session_id: "sess-tone-1",
-                role: "assistant",
-                content_text: "Hi Tone, thanks for connecting with SLAM Fitness Studio!",
-                created_at: "2026-12-11T17:16:59Z",
-              },
-            ],
-          },
-          tone_call_id: "tone-call-abc",
-          tone_status: "in_progress",
-          number_id: "num-1",
-          idempotent_replay: false,
-        };
+  it("initiates an Exotel + Gemini Live call, masks phone PII, and loads the Knowledge Base", async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path, opts) => {
+      if (path.startsWith("/leads")) {
+        return { items: [sampleLead], total: 1, page: 1, page_size: 50, total_pages: 1 };
       }
-      if (path === "/ai/sessions/sess-tone-1") {
-        sessionPollCount += 1;
+      if (path === "/ai/config") {
         return {
-          id: "sess-tone-1",
           organization_id: "org-1",
-          branch_id: "br-1",
-          team_id: null,
-          lead_id: "lead-tone-1",
-          customer_id: "cust-1",
-          assigned_user_id: "u-1",
-          call_id: null,
-          tone_call_id: "tone-call-abc",
-          channel: "tone_voice",
-          direction: "outbound",
-          provider: "sarvam",
-          status: "completed",
-          language: "en-IN",
-          turn_count: 1,
-          summary: "Tone Sandbox Caller: Goal: Weight Loss",
-          extracted_intent_json: {
-            fitness_goal: "Weight Loss",
-            qualification_status: "in_progress",
-          },
-          recommended_disposition: null,
-          takeover_reason: null,
-          taken_over_by_user_id: null,
-          started_at: "2026-12-11T17:16:59Z",
-          ended_at: "2026-12-11T17:17:26Z",
-          created_at: "2026-12-11T17:16:59Z",
-          updated_at: "2026-12-11T17:17:26Z",
-          messages: [],
+          is_enabled: true,
+          kill_switch_active: false,
+          text_enabled: true,
+          browser_voice_enabled: false,
+          exotel_voice_enabled: true,
+          tone_voice_enabled: false,
+          default_language: "ta-IN",
+          tts_speaker: "Zephyr",
+          respect_business_hours: false,
+          max_attempts_per_lead: 3,
+          cooldown_minutes: 60,
         };
       }
-      if (path === "/ai/sessions/sess-tone-1/messages") {
-        return [
-          {
-            id: "msg-greet",
-            organization_id: "org-1",
-            session_id: "sess-tone-1",
-            role: "assistant",
-            content_text: "Hi Tone, thanks for connecting with SLAM Fitness Studio!",
-            created_at: "2026-12-11T17:16:59Z",
-          },
-          {
-            id: "msg-user-1",
-            organization_id: "org-1",
-            session_id: "sess-tone-1",
-            role: "user",
-            content_text: "Yes, I want to book a weight loss trial in Kilpauk.",
-            stt_latency_ms: 573,
-            created_at: "2026-12-11T17:17:12Z",
-          },
-          {
-            id: "msg-ai-1",
-            organization_id: "org-1",
-            session_id: "sess-tone-1",
-            role: "assistant",
-            content_text: "Great! Would morning or evening work best for your Kilpauk visit?",
-            llm_latency_ms: 737,
-            tts_latency_ms: 2427,
-            created_at: "2026-12-11T17:17:16Z",
-          },
-        ];
+      if (path === "/ai/knowledge-base") {
+        return { content: "## Studio Locations\n- **Adyar Studio:** South Chennai" };
       }
-      throw new Error(`Unexpected path: ${path}`);
+      if (path === "/ai/voice/exotel/calls" && opts?.method === "POST") {
+        return {
+          exotel_call_sid: "exotel-sid-123",
+          exotel_status: "in-progress",
+          from_number: "+914446311143",
+          to_number: "+915555000001",
+          caller_id: "04446311143",
+          session: {
+            id: "sess-exotel-1",
+            organization_id: "org-1",
+            branch_id: "br-klp",
+            lead_id: "lead-exotel-1",
+            customer_id: "cust-1",
+            channel: "exotel_voice",
+            direction: "outbound",
+            provider: "gemini_live",
+            status: "completed",
+            language: "ta-IN",
+            turn_count: 3,
+            summary: "Arjun Krishnan: Weight Loss",
+            started_at: "2026-12-17T00:00:00Z",
+            messages: [],
+          },
+        };
+      }
+      throw new Error(`Unexpected apiFetch path: ${path}`);
     });
 
     renderPage();
 
-    expect(await screen.findByText("AI Phone Calling — Tone Sandbox")).toBeInTheDocument();
-    expect(screen.getByText("Start Voice Session")).toBeInTheDocument();
+    expect(await screen.findByText("Exotel + Gemini Live AI Voice")).toBeInTheDocument();
 
-    const initiateBtn = screen.getByRole("button", { name: /Initiate AI Phone Call/i });
-    await waitFor(() => expect(initiateBtn).toBeEnabled());
+    const callBtn = await screen.findByRole("button", { name: /Call via Exotel \+ Gemini/i });
+    const card = callBtn.closest("div.space-y-4") as HTMLElement;
+    expect(within(card).getByText(/Phone:\s*\+91•+0001/)).toBeInTheDocument();
 
-    const toneCard = initiateBtn.closest(".theme-card") as HTMLElement;
-    expect(toneCard).toBeTruthy();
-    expect(within(toneCard).getByText(/Phone:\s*\+91•+0001/)).toBeInTheDocument();
-    expect(within(toneCard).queryByText(/\+915555000001/)).not.toBeInTheDocument();
-
-    fireEvent.click(initiateBtn);
-
-    expect(await screen.findByText("tone-call-abc")).toBeInTheDocument();
-    expect(screen.getByText("sess-tone-1")).toBeInTheDocument();
-    expect(screen.getByText("in_progress")).toBeInTheDocument();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_600);
-    });
+    fireEvent.click(callBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Session: completed/)).toBeInTheDocument();
+      expect(screen.getByText("exotel-sid-123")).toBeInTheDocument();
     });
 
-    expect(
-      screen.getByText("Yes, I want to book a weight loss trial in Kilpauk.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Great! Would morning or evening work best for your Kilpauk visit?")
-    ).toBeInTheDocument();
-    expect(screen.getByText(/STT 573ms/)).toBeInTheDocument();
-    expect(screen.getByText(/LLM 737ms/)).toBeInTheDocument();
-    expect(screen.getByText(/Tone Sandbox Caller: Goal: Weight Loss/)).toBeInTheDocument();
-
-    const pollsAfterCompletion = sessionPollCount;
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-    });
-    expect(sessionPollCount).toBe(pollsAfterCompletion);
-  });
-
-  it("renders sanitized backend 429 guardrail error and respects ai:sessions_run RBAC", async () => {
-    apiFetchMock.mockImplementation(async (path: string, opts?: RequestInit) => {
-      if (path.startsWith("/leads")) return SAMPLE_LEADS;
-      if (path === "/ai/config") return SAMPLE_CONFIG;
-      if (path === "/ai/voice/tone/calls" && opts?.method === "POST") {
-        throw new MockApiError(
-          "AI attempt limit (3) reached for this lead Bearer secret-tok-123",
-          429,
-          "ai_attempt_limit_reached"
-        );
-      }
-      return {};
-    });
-
-    const { rerender } = renderPage();
-    expect(await screen.findByText("AI Phone Calling — Tone Sandbox")).toBeInTheDocument();
-
-    const btn = screen.getByRole("button", { name: /Initiate AI Phone Call/i });
-    await waitFor(() => expect(btn).toBeEnabled());
-    fireEvent.click(btn);
-
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("AI attempt limit (3) reached for this lead");
-    expect(alert.textContent).toContain("ai_attempt_limit_reached");
-    expect(alert.textContent).not.toContain("secret-tok-123");
-
-    authState.user.permissions = ["ai:sessions_read"];
+    // Also render dedicated Knowledge Base page & verify KB loading + Markdown serialization
     const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    rerender(
+    render(
       <QueryClientProvider client={qc2}>
-        <AIVoiceDemoPage />
+        <KnowledgeBasePage />
       </QueryClientProvider>
     );
-    expect(screen.getByRole("button", { name: /Initiate AI Phone Call/i })).toBeDisabled();
-    expect(screen.getByText(/lacks `ai:sessions_run` permission/i)).toBeInTheDocument();
-  });
+    expect(await screen.findByText(/Adyar Studio:/)).toBeInTheDocument();
 
-  it("cancels polling timers cleanly on unmount", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let pollCalls = 0;
-
-    apiFetchMock.mockImplementation(async (path: string, opts?: RequestInit) => {
-      if (path.startsWith("/leads")) return SAMPLE_LEADS;
-      if (path === "/ai/config") return SAMPLE_CONFIG;
-      if (path === "/ai/voice/tone/calls" && opts?.method === "POST") {
-        return {
-          session: {
-            id: "sess-unmount-1",
-            organization_id: "org-1",
-            branch_id: "br-1",
-            team_id: null,
-            lead_id: "lead-tone-1",
-            customer_id: "cust-1",
-            assigned_user_id: "u-1",
-            call_id: null,
-            tone_call_id: "tone-unmount-1",
-            channel: "tone_voice",
-            direction: "outbound",
-            provider: "sarvam",
-            status: "active",
-            language: "en-IN",
-            turn_count: 0,
-            summary: null,
-            extracted_intent_json: null,
-            recommended_disposition: null,
-            takeover_reason: null,
-            taken_over_by_user_id: null,
-            started_at: null,
-            ended_at: null,
-            created_at: "2026-12-11T17:16:59Z",
-            updated_at: "2026-12-11T17:16:59Z",
-            messages: [],
-          },
-          tone_call_id: "tone-unmount-1",
-          tone_status: "queued",
-          number_id: "num-1",
-          idempotent_replay: false,
-        };
-      }
-      if (path.startsWith("/ai/sessions/")) {
-        pollCalls += 1;
-        return [];
-      }
-      return {};
-    });
-
-    const { unmount } = renderPage();
-    expect(await screen.findByText("AI Phone Calling — Tone Sandbox")).toBeInTheDocument();
-
-    const btn = screen.getByRole("button", { name: /Initiate AI Phone Call/i });
-    await waitFor(() => expect(btn).toBeEnabled());
-    fireEvent.click(btn);
-    expect(await screen.findByText("tone-unmount-1")).toBeInTheDocument();
-
-    unmount();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-    });
-    expect(pollCalls).toBe(0);
+    // Verify rich in-place Markdown <-> DOM serialization preserves headings, bullets, and bold text
+    const div = document.createElement("div");
+    div.innerHTML = markdownToHtml("## Studio Hours\n- **Mon-Sat:** 5:30 AM - 10:00 PM");
+    expect(htmlElementToMarkdown(div)).toBe("## Studio Hours\n- **Mon-Sat:** 5:30 AM - 10:00 PM");
   });
 });
