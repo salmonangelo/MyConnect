@@ -9,7 +9,7 @@ services:
     autoDeploy: true
     envVars:
       - key: APP_ENV
-        value: production
+        value: development
       - key: DB_SSL
         value: "false"
       - key: DATABASE_URL
