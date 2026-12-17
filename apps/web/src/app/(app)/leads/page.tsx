@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, CheckCircle2, FileSpreadsheet, Loader2, Lock, Play, Plus, Search, Upload, UserCheck, Volume2 } from "lucide-react";
+import { Bot, CheckCircle2, FileSpreadsheet, Loader2, Lock, MoreVertical, Play, Plus, Search, SlidersHorizontal, Upload, UserCheck, Volume2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError, getApiRootOrigin } from "@/lib/api-client";
 import { useLatestRealtimeEvent } from "@/components/layout/AppShell";
+import { playError, playSuccess } from "@/lib/sound";
 import type { AICallInitiateResponse, AIExtractedFields, Branch, CallRecord, Lead, PaginatedLeads, UserSummary } from "@/lib/types";
 import { Badge, statusToBadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,14 +40,18 @@ export default function LeadsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
+  const [studioQuery, setStudioQuery] = useState("");
+  const [queuedOnly, setQueuedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
   const [assignUserId, setAssignUserId] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Create Lead modal state
+  // Create Lead & Progressive Disclosure UI state
   const [showCreate, setShowCreate] = useState(false);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newCompany, setNewCompany] = useState("");
@@ -93,6 +98,43 @@ export default function LeadsPage() {
     enabled: Boolean(user),
   });
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const urlStatus = sp.get("status") ?? "";
+    const urlBranchId = sp.get("branch_id") ?? "";
+    const urlStudio = sp.get("studio") ?? "";
+    const urlQueued = sp.get("queued") === "true";
+
+    if (urlStatus) {
+      setStatusFilter(urlStatus);
+      setShowMoreFilters(true);
+      setPage(1);
+    }
+    if (urlBranchId) {
+      setBranchFilter(urlBranchId);
+      setShowMoreFilters(true);
+      setPage(1);
+    }
+    if (urlStudio) {
+      setStudioQuery(urlStudio);
+    }
+    if (urlQueued) {
+      setQueuedOnly(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!studioQuery || branchFilter || branches.length === 0) return;
+    const matched = branches.find(
+      (b) => b.name.toLowerCase() === studioQuery.toLowerCase()
+    );
+    if (matched) {
+      setBranchFilter(matched.id);
+      setShowMoreFilters(true);
+    }
+  }, [studioQuery, branchFilter, branches]);
+
   const { data: users = [] } = useQuery({
     queryKey: ["users"],
     queryFn: () => apiFetch<UserSummary[]>("/users"),
@@ -138,7 +180,12 @@ export default function LeadsPage() {
 
   const latestEvent = useLatestRealtimeEvent();
   useEffect(() => {
-    if (!latestEvent || latestEvent.event_type !== "call.ai_completed" || !latestEvent.payload?.call_id) {
+    if (
+      !latestEvent ||
+      (latestEvent.event_type !== "call.ai_completed" &&
+        latestEvent.event_type !== "disposition.auto_filled") ||
+      !latestEvent.payload?.call_id
+    ) {
       return;
     }
     const cid = String(latestEvent.payload.call_id);
@@ -146,7 +193,7 @@ export default function LeadsPage() {
     apiFetch<CallRecord>(`/calls/${cid}`)
       .then((call) => {
         openAiDispositionReview(call, extracted);
-        setFeedback("AI call completed — disposition auto-filled for review.");
+        setFeedback("AI call completed — call outcome auto-filled for review.");
         queryClient.invalidateQueries({ queryKey: ["leads"] });
         queryClient.invalidateQueries({ queryKey: ["calls"] });
       })
@@ -162,13 +209,12 @@ export default function LeadsPage() {
       });
     },
     onSuccess: async (res) => {
+      playSuccess();
       setAiCallingLeadId(null);
       try {
         const call = await apiFetch<CallRecord>(`/calls/${res.call_id}`);
         openAiDispositionReview(call, res.extracted);
-        setFeedback(
-          res.message || "AI call completed — review and confirm the auto-filled disposition."
-        );
+        setFeedback("AI call initiated — call outcome auto-filled for review.");
       } catch {
         setFeedback("AI call initiated.");
       }
@@ -177,8 +223,13 @@ export default function LeadsPage() {
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
     onError: (err) => {
+      playError();
       setAiCallingLeadId(null);
-      setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate AI call");
+      if (err instanceof ApiError && (err.status === 409 || /pending|disposition/i.test(err.message))) {
+        setErrorMsg("Finish the previous call first");
+      } else {
+        setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate AI call");
+      }
     },
   });
 
@@ -203,14 +254,18 @@ export default function LeadsPage() {
       });
     },
     onSuccess: () => {
-      setFeedback(`AI disposition "${aiDisposition}" confirmed and CRM updated.`);
+      playSuccess();
+      setFeedback(`AI call outcome "${aiDisposition}" confirmed and CRM updated.`);
       setAiReviewCall(null);
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["calls"] });
       queryClient.invalidateQueries({ queryKey: ["followups"] });
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
-    onError: (err) => setErrorMsg(err instanceof ApiError ? err.message : "Failed to confirm AI disposition"),
+    onError: (err) => {
+      playError();
+      setErrorMsg(err instanceof ApiError ? err.message : "Failed to confirm call outcome");
+    },
   });
 
   const handlePlayAiRecording = async (callId: string) => {
@@ -285,6 +340,7 @@ export default function LeadsPage() {
       });
       setImportPreview(preview);
     } catch (err) {
+      playError();
       setErrorMsg(err instanceof ApiError ? err.message : "Failed to preview CSV/Excel");
     }
   };
@@ -306,13 +362,17 @@ export default function LeadsPage() {
       });
     },
     onSuccess: (res) => {
+      playSuccess();
       setImportResultMsg(
         `Import complete: ${res.created_count} created, ${res.duplicate_count} duplicates skipped, ${res.error_count} errors.`
       );
       setImportPreview(null);
       queryClient.invalidateQueries({ queryKey: ["leads"] });
     },
-    onError: (err) => setErrorMsg(err instanceof ApiError ? err.message : "Import failed"),
+    onError: (err) => {
+      playError();
+      setErrorMsg(err instanceof ApiError ? err.message : "Import failed");
+    },
   });
 
   const toggleLead = (id: string) => {
@@ -325,7 +385,7 @@ export default function LeadsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">CRM Leads</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">Leads</h1>
           <p className="text-sm text-[var(--muted-foreground)]">
             Centralized customer records with branch-scoped lead ownership.
           </p>
@@ -333,15 +393,9 @@ export default function LeadsPage() {
 
         <div className="flex flex-wrap gap-2">
           {hasPermission("leads:import") && (
-            <Button variant="outline" size="sm" onClick={() => setShowImport((v) => !v)}>
+            <Button size="sm" onClick={() => setShowImport((v) => !v)}>
               <Upload className="h-3.5 w-3.5" />
-              CSV / Excel Import
-            </Button>
-          )}
-          {hasPermission("leads:create") && (
-            <Button size="sm" onClick={() => setShowCreate((v) => !v)}>
-              <Plus className="h-3.5 w-3.5" />
-              New Lead
+              Import Leads
             </Button>
           )}
         </div>
@@ -352,6 +406,17 @@ export default function LeadsPage() {
           {errorMsg}
         </div>
       )}
+      {hasPendingDisposition && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900"
+        >
+          <span>Finish the previous call first before starting a new call.</span>
+          <Link href="/workspace" className="font-semibold text-blue-700 hover:underline">
+            Open Call Outcome Form
+          </Link>
+        </div>
+      )}
       {feedback && (
         <div className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white shadow-sm">
           {feedback}
@@ -360,43 +425,51 @@ export default function LeadsPage() {
 
       {/* Leads Summary KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-blue-700 bg-blue-700 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Total Leads in Scope</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Total Leads in Scope
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {leadsPage?.total ?? 0}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">
-            Showing {(leadsPage?.items || []).length} on page {page}
+            <p className="text-xs text-blue-100/90">
+              Showing {(leadsPage?.items || []).length} on page {page}
+            </p>
           </CardContent>
         </Card>
-        <Card className="border-emerald-600 bg-emerald-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-emerald-100">Interested &amp; Joined</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-emerald-800/35 bg-emerald-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-emerald-100">
+              Interested &amp; Joined
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {(leadsPage?.items || []).filter((l) => ["Interested", "Converted", "Joined"].includes(l.status)).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-emerald-100">Positive stage leads on current page</CardContent>
+            <p className="text-xs text-emerald-100">Positive stage leads on current page</p>
+          </CardContent>
         </Card>
-        <Card className="border-amber-500 bg-amber-500 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-amber-50">Follow-up &amp; New</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-amber-700/35 bg-amber-500 text-slate-900 hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-semibold text-slate-900/80">
+              Follow-up &amp; New
+            </CardDescription>
+            <CardTitle className="font-mono-telemetry text-2xl font-bold text-slate-900">
               {(leadsPage?.items || []).filter((l) => ["New", "Assigned", "Follow-up", "Trial booked"].includes(l.status)).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-amber-50">Active leads awaiting callback</CardContent>
+            <p className="text-xs font-medium text-slate-900/80">Active leads awaiting callback</p>
+          </CardContent>
         </Card>
-        <Card className="border-blue-600 bg-blue-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">AI Call Eligible</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              AI Call Eligible
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {(leadsPage?.items || []).filter((l) => isLeadEligibleForAiCall(l)).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Ready for automated qualification</CardContent>
+            <p className="text-xs text-blue-100/90">Ready for automated qualification</p>
+          </CardContent>
         </Card>
       </div>
 
@@ -408,7 +481,7 @@ export default function LeadsPage() {
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Bot className="h-4 w-4 text-blue-700" />
-                  AI Call Disposition Review • {aiReviewCall.customer_name || aiReviewCall.to_e164}
+                  AI Call Outcome Review • {aiReviewCall.customer_name || aiReviewCall.to_e164}
                 </CardTitle>
                 <CardDescription>
                   Call ID: <span className="font-mono-telemetry">{aiReviewCall.id}</span>
@@ -422,7 +495,7 @@ export default function LeadsPage() {
           <CardContent className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-[var(--text-body)]">Disposition</label>
+                <label className="text-xs font-medium text-[var(--text-body)]">Call Outcome</label>
                 <Select value={aiDisposition} onChange={(e) => setAiDisposition(e.target.value)}>
                   {["Interested", "Follow-up Required", "Call Back Later", "Not Interested", "Converted", "Invalid Number"].map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -497,7 +570,7 @@ export default function LeadsPage() {
                 disabled={confirmAiDispositionMutation.isPending}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                {confirmAiDispositionMutation.isPending ? "Saving..." : "Confirm & Save Disposition"}
+                {confirmAiDispositionMutation.isPending ? "Saving..." : "Confirm & Save Call Outcome"}
               </Button>
               <Button size="sm" variant="outline" onClick={() => setAiReviewCall(null)}>
                 Close
@@ -649,56 +722,178 @@ export default function LeadsPage() {
         </Card>
       )}
 
-      {/* Search & Filters */}
+      {/* Search & Progressive Filters */}
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-3 pt-5">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-[var(--muted-foreground)]" />
-            <Input
-              placeholder="Search name, phone, company..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="pl-9"
-            />
+        <CardContent className="space-y-3 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-[var(--muted-foreground)]" />
+              <Input
+                placeholder="Search name, phone, company..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                className="pl-9"
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMoreFilters((v) => !v)}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {showMoreFilters ? "Hide filters" : "More filters"}
+              {(statusFilter || branchFilter) && (
+                <Badge variant="info" className="ml-1 px-1.5 py-0 text-[10px]">
+                  {[statusFilter, branchFilter].filter(Boolean).length}
+                </Badge>
+              )}
+            </Button>
+
+            {hasPermission("leads:create") && (
+              <div className="relative">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowActionsMenu((v) => !v)}
+                  aria-label="More lead actions"
+                >
+                  <MoreVertical className="h-3.5 w-3.5" />
+                  Actions
+                </Button>
+                {showActionsMenu && (
+                  <div className="theme-popover absolute right-0 z-30 mt-1.5 w-44 rounded-xl border border-blue-200 bg-white p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCreate((v) => !v);
+                        setShowActionsMenu(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[var(--foreground)] hover:bg-blue-50"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-blue-700" />
+                      {showCreate ? "Hide New Lead Form" : "New Lead"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-40"
-          >
-            <option value="">All Statuses</option>
-            {["New", "Assigned", "Contacted", "Interested", "Follow-up", "Converted", "Not Interested", "Lost"].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              )
-            )}
-          </Select>
+          {showMoreFilters && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-3">
+              <Select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-40"
+              >
+                <option value="">All Statuses</option>
+                {[
+                  "New",
+                  "Assigned",
+                  "Contacted",
+                  "Interested",
+                  "Follow-up",
+                  "Trial booked",
+                  "Converted",
+                  "Joined",
+                  "Not Interested",
+                  "Lost",
+                ].map(
+                  (s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  )
+                )}
+                {statusFilter &&
+                  ![
+                    "New",
+                    "Assigned",
+                    "Contacted",
+                    "Interested",
+                    "Follow-up",
+                    "Trial booked",
+                    "Converted",
+                    "Joined",
+                    "Not Interested",
+                    "Lost",
+                  ].includes(statusFilter) && (
+                    <option value={statusFilter}>{statusFilter}</option>
+                  )}
+              </Select>
 
-          {user?.role === "super_admin" && (
-            <Select
-              value={branchFilter}
-              onChange={(e) => {
-                setBranchFilter(e.target.value);
-                setPage(1);
-              }}
-              className="w-44"
-            >
-              <option value="">All Branches</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
+              {user?.role === "super_admin" && (
+                <Select
+                  value={branchFilter}
+                  onChange={(e) => {
+                    setBranchFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-44"
+                >
+                  <option value="">All Branches</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+
+              {(statusFilter || branchFilter || queuedOnly) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter("");
+                    setBranchFilter("");
+                    setStudioQuery("");
+                    setQueuedOnly(false);
+                    setPage(1);
+                  }}
+                  className="text-xs font-medium text-blue-700 hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+
+          {(statusFilter || branchFilter || studioQuery || queuedOnly) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              {statusFilter && (
+                <Badge variant="info">Status: {statusFilter}</Badge>
+              )}
+              {(branchFilter || studioQuery) && (
+                <Badge variant="info">
+                  Studio: {branches.find((b) => b.id === branchFilter)?.name || studioQuery || branchFilter}
+                </Badge>
+              )}
+              {queuedOnly && (
+                <Badge variant="warning">Queued leads</Badge>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("");
+                  setBranchFilter("");
+                  setStudioQuery("");
+                  setQueuedOnly(false);
+                  setPage(1);
+                }}
+                className="font-medium text-blue-700 hover:underline"
+              >
+                Reset
+              </button>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -736,7 +931,7 @@ export default function LeadsPage() {
 
       {/* Leads Data Table */}
       <Card>
-        <CardContent className="pt-4">
+        <CardContent className="p-4 sm:p-6">
           {isLoading ? (
             <div className="space-y-2 py-4">
               {[1, 2, 3, 4].map((i) => (
@@ -759,7 +954,14 @@ export default function LeadsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {(leadsPage?.items || []).map((lead) => (
+                  {(leadsPage?.items || [])
+                    .filter((l) =>
+                      !queuedOnly ||
+                      l.assignment_status === "queued_unmatched" ||
+                      l.assignment_status === "queued_cap" ||
+                      !l.assigned_to_user_id
+                    )
+                    .map((lead) => (
                     <tr key={lead.id} className="hover:bg-blue-50/60">
                       {hasPermission("leads:assign") && (
                         <td className="py-2.5 pr-3">

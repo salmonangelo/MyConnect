@@ -1,16 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Loader2,
   Lock,
-  PhoneCall,
   PhoneIncoming,
   PhoneOff,
   PhoneOutgoing,
@@ -21,8 +18,15 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError, getApiRootOrigin } from "@/lib/api-client";
 import { useLatestRealtimeEvent } from "@/components/layout/AppShell";
-import type { AICallInitiateResponse, AIExtractedFields, CallRecord, Lead, PaginatedLeads } from "@/lib/types";
-import { cn, formatDuration, formatUtcToLocal } from "@/lib/utils";
+import { playError, playRingOut, playSuccess } from "@/lib/sound";
+import type {
+  AICallInitiateResponse,
+  AIExtractedFields,
+  CallRecord,
+  Lead,
+  PaginatedLeads,
+} from "@/lib/types";
+import { cn, formatDuration } from "@/lib/utils";
 import { Badge, statusToBadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +55,7 @@ export default function CallingWorkspacePage() {
   const [aiAudioUrl, setAiAudioUrl] = useState<string | null>(null);
   const [aiRecordingError, setAiRecordingError] = useState<string | null>(null);
 
-  // Disposition form state
+  // Call outcome form state
   const [disposition, setDisposition] = useState<string>("Interested");
   const [satisfactionScore, setSatisfactionScore] = useState<number>(5);
   const [dispSummary, setDispSummary] = useState("");
@@ -109,6 +113,7 @@ export default function CallingWorkspacePage() {
 
   const latestEvent = useLatestRealtimeEvent();
 
+  // Restore call from URL query param (?callId=...)
   useEffect(() => {
     if (typeof window === "undefined" || !user) return;
     const callId = new URLSearchParams(window.location.search).get("callId");
@@ -125,9 +130,29 @@ export default function CallingWorkspacePage() {
       .catch(() => {});
   }, [user]);
 
+  // Persist pending mandatory call outcome form across page refresh
+  useEffect(() => {
+    if (activeCall || !recentCalls?.items) return;
+    const pendingCall = recentCalls.items.find(
+      (c) => c.status === "completed" && c.disposition_status === "pending"
+    );
+    if (pendingCall) {
+      setActiveCall(pendingCall);
+      if (pendingCall.lead_id) setSelectedLeadId(pendingCall.lead_id);
+      if (pendingCall.is_ai_call) {
+        setAiAutoFilled(true);
+        applyAiExtractedFields(pendingCall.ai_extracted_json);
+      }
+    }
+  }, [activeCall, recentCalls]);
+
   useEffect(() => {
     if (!latestEvent) return;
-    if (latestEvent.event_type === "call.ai_completed" && latestEvent.payload?.call_id) {
+    if (
+      (latestEvent.event_type === "call.ai_completed" ||
+        latestEvent.event_type === "disposition.auto_filled") &&
+      latestEvent.payload?.call_id
+    ) {
       const cid = String(latestEvent.payload.call_id);
       const payloadExtracted = latestEvent.payload.extracted as AIExtractedFields | undefined;
       apiFetch<CallRecord>(`/calls/${cid}`)
@@ -138,7 +163,7 @@ export default function CallingWorkspacePage() {
           setAiAudioUrl(null);
           setAiRecordingError(null);
           applyAiExtractedFields(payloadExtracted || fresh.ai_extracted_json);
-          setInfoMsg("AI call completed — review and confirm the auto-filled disposition below.");
+          setInfoMsg("AI call completed — review and confirm the auto-filled call outcome below.");
           queryClient.invalidateQueries({ queryKey: ["leads"] });
           queryClient.invalidateQueries({ queryKey: ["calls"] });
         })
@@ -200,7 +225,12 @@ export default function CallingWorkspacePage() {
       queryClient.invalidateQueries({ queryKey: ["calls"] });
     },
     onError: (err) => {
-      setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate call");
+      playError();
+      if (err instanceof ApiError && (err.status === 409 || /pending|disposition/i.test(err.message))) {
+        setErrorMsg("Finish the previous call first");
+      } else {
+        setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate call");
+      }
     },
   });
 
@@ -214,6 +244,7 @@ export default function CallingWorkspacePage() {
       });
     },
     onSuccess: async (res, lead) => {
+      playSuccess();
       setAiCallingLeadId(null);
       setAiAudioUrl(null);
       setAiRecordingError(null);
@@ -223,14 +254,12 @@ export default function CallingWorkspacePage() {
         if (res.call_status === "completed" || fresh.status === "completed") {
           setAiAutoFilled(true);
           applyAiExtractedFields(res.extracted || fresh.ai_extracted_json, lead.goal);
-          setInfoMsg(
-            res.message || "AI call completed — review and confirm the auto-filled disposition below."
-          );
+          setInfoMsg("AI call initiated — call outcome auto-filled for review.");
         } else {
-          setInfoMsg(`AI Voice call initiated (${res.provider}). Waiting for completion...`);
+          setInfoMsg("AI call initiated");
         }
       } catch {
-        setInfoMsg(`AI call initiated (${res.call_id}).`);
+        setInfoMsg("AI call initiated");
       }
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["calls"] });
@@ -238,8 +267,13 @@ export default function CallingWorkspacePage() {
       queryClient.invalidateQueries({ queryKey: ["followups"] });
     },
     onError: (err) => {
+      playError();
       setAiCallingLeadId(null);
-      setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate AI call");
+      if (err instanceof ApiError && (err.status === 409 || /pending|disposition/i.test(err.message))) {
+        setErrorMsg("Finish the previous call first");
+      } else {
+        setErrorMsg(err instanceof ApiError ? err.message : "Failed to initiate AI call");
+      }
     },
   });
 
@@ -269,7 +303,7 @@ export default function CallingWorkspacePage() {
       if (call.status === "connected") {
         setInfoMsg("Call connected. Timer active.");
       } else if (call.status === "completed") {
-        setInfoMsg("Call disconnected. Mandatory disposition required below.");
+        setInfoMsg("Call disconnected. Mandatory call outcome required below.");
       } else {
         setInfoMsg(`Call ended with status: ${call.status}`);
       }
@@ -277,6 +311,7 @@ export default function CallingWorkspacePage() {
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
     onError: (err) => {
+      playError();
       setErrorMsg(err instanceof ApiError ? err.message : "Failed to update call state");
     },
   });
@@ -310,7 +345,7 @@ export default function CallingWorkspacePage() {
             activeCall.status === "completed" && activeCall.duration_seconds > 0
               ? satisfactionScore
               : null,
-          summary: dispSummary || dispNotes || null,
+          summary: dispSummary || null,
           notes: dispNotes || null,
           follow_up: scheduleFollowUp
             ? {
@@ -323,8 +358,9 @@ export default function CallingWorkspacePage() {
       });
     },
     onSuccess: (updated) => {
+      playSuccess();
       setErrorMsg(null);
-      setInfoMsg(`Disposition "${disposition}" saved and CRM timeline updated.`);
+      setInfoMsg(`Call outcome "${disposition}" saved and CRM timeline updated.`);
       setActiveCall(updated);
       setAiAutoFilled(false);
       setDispSummary("");
@@ -335,7 +371,8 @@ export default function CallingWorkspacePage() {
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
     onError: (err) => {
-      setErrorMsg(err instanceof ApiError ? err.message : "Failed to save disposition");
+      playError();
+      setErrorMsg(err instanceof ApiError ? err.message : "Failed to save call outcome");
     },
   });
 
@@ -344,10 +381,10 @@ export default function CallingWorkspacePage() {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-[var(--foreground)] sm:text-2xl">
-            Fitness Consultant Calling Desk
+            Call Workspace
           </h1>
           <p className="text-xs text-[var(--muted-foreground)] sm:text-sm">
-            Phone-bridge workflow • Extension{" "}
+            Extension{" "}
             <span className="font-mono-telemetry font-semibold text-[var(--text-body)]">
               {user?.extension || "Not Assigned"}
             </span>{" "}
@@ -375,56 +412,138 @@ export default function CallingWorkspacePage() {
           {errorMsg}
         </div>
       )}
+      {hasPendingDisposition && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900"
+        >
+          <span>Finish the previous call first before starting a new call.</span>
+          {!activeCall && recentCalls?.items && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const pending = recentCalls.items.find(
+                  (c) => c.status === "completed" && c.disposition_status === "pending"
+                );
+                if (pending) {
+                  setActiveCall(pending);
+                  if (pending.lead_id) setSelectedLeadId(pending.lead_id);
+                }
+              }}
+            >
+              Open Call Outcome Form
+            </Button>
+          )}
+        </div>
+      )}
       {infoMsg && (
         <div className="rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           {infoMsg}
         </div>
       )}
 
-      {/* Desk KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="border-blue-700 bg-blue-700 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Assigned Lead Queue</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
-              {leads.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Active leads in workspace</CardContent>
-        </Card>
-        <Card className="border-blue-600 bg-blue-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">AI Call Eligible</CardDescription>
-            <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
-              {leads.filter((l) => isLeadEligibleForAiCall(l)).length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Ready for AI qualification</CardContent>
-        </Card>
-        <Card
-          className={
-            hasPendingDisposition
-              ? "border-amber-500 bg-amber-500 text-white"
-              : "border-emerald-600 bg-emerald-600 text-white"
-          }
-        >
-          <CardHeader className="pb-1">
-            <CardDescription className={hasPendingDisposition ? "text-amber-50" : "text-emerald-100"}>
-              Dialer Lock State
-            </CardDescription>
-            <CardTitle className="text-xl font-bold text-white">
-              {hasPendingDisposition ? "Disposition Pending" : "Ready to Dial"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className={hasPendingDisposition ? "text-xs text-amber-50" : "text-xs text-emerald-100"}>
-            {hasPendingDisposition
-              ? "Save previous call outcome first"
-              : "No pending disposition lock"}
-          </CardContent>
-        </Card>
-      </div>
+      {/* Dialer Lead Selector + Call Triggers */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Active Dialer</CardTitle>
+          <CardDescription>Select an assigned lead to place a call or run an AI call</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isLoading ? (
+            <div className="h-12 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
+          ) : leads.length === 0 ? (
+            <p className="py-4 text-center text-xs text-[var(--muted-foreground)]">
+              No leads currently assigned to you.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-end">
+                <div className="space-y-1.5 md:col-span-2">
+                  <label htmlFor="workspace-lead-select" className="text-xs font-medium text-[var(--text-body)]">
+                    Select Lead
+                  </label>
+                  <Select
+                    id="workspace-lead-select"
+                    value={selectedLead?.id || ""}
+                    onChange={(e) => setSelectedLeadId(e.target.value)}
+                  >
+                    {leads.map((lead) => (
+                      <option key={lead.id} value={lead.id}>
+                        {lead.customer_name} • {lead.customer_phone_e164} ({lead.status})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
 
-      {/* Active Call Banner & Mandatory Disposition */}
+                {selectedLead && (
+                  <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs">
+                    <span className="font-mono-telemetry font-semibold text-[var(--foreground)]">
+                      {selectedLead.customer_phone_e164}
+                    </span>
+                    <Badge variant={statusToBadgeVariant(selectedLead.status)}>
+                      {selectedLead.status}
+                    </Badge>
+                  </div>
+                )}
+              </div>
+
+              {selectedLead && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Button
+                    size="lg"
+                    data-sound="ringout"
+                    className="w-full"
+                    onClick={() => {
+                      playRingOut();
+                      initiateMutation.mutate(selectedLead.id);
+                    }}
+                    disabled={
+                      initiateMutation.isPending ||
+                      aiCallMutation.isPending ||
+                      hasPendingDisposition
+                    }
+                  >
+                    <PhoneOutgoing className="h-4 w-4" />
+                    {initiateMutation.isPending ? "Initiating Bridge..." : "Start Call"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => aiCallMutation.mutate(selectedLead)}
+                    disabled={
+                      aiCallMutation.isPending ||
+                      !isLeadEligibleForAiCall(selectedLead)
+                    }
+                    title={
+                      isLeadEligibleForAiCall(selectedLead)
+                        ? "Place outbound AI qualification call"
+                        : "Unavailable: called within 24h or call outcome pending"
+                    }
+                  >
+                    {aiCallMutation.isPending && aiCallingLeadId === selectedLead.id ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        AI is calling...
+                      </>
+                    ) : (
+                      <>
+                        <Bot className="h-4 w-4 text-blue-700" />
+                        {isLeadEligibleForAiCall(selectedLead) ? "AI Call" : "AI Call (24h Cooldown)"}
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Active Call Live Status & Mandatory Call Outcome Panel */}
       {activeCall && (
         <Card>
           <CardHeader className="pb-2">
@@ -453,13 +572,13 @@ export default function CallingWorkspacePage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {/* Practice Call Controls */}
+            {/* Practice Call Simulation Controls */}
             {process.env.NEXT_PUBLIC_ENABLE_PRACTICE_CONTROLS === "true" &&
               activeCall.provider === "simulator" &&
               ["queued", "ringing", "connected"].includes(activeCall.status) && (
                 <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
                   <span className="w-full text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
-                    Practice Call Controls
+                    Call Simulation Controls
                   </span>
                   {activeCall.status === "ringing" && (
                     <Button
@@ -540,410 +659,199 @@ export default function CallingWorkspacePage() {
                 </div>
               )}
 
-            {/* Mandatory / AI Auto-Filled Post-Call Disposition Form */}
+            {/* Mandatory / AI Auto-Filled Post-Call Outcome Form */}
             {activeCall.status === "completed" &&
               (activeCall.disposition_status === "pending" ||
                 (activeCall.is_ai_call && aiAutoFilled)) && (
-              <div
-                data-testid="disposition-panel"
-                className="space-y-4 rounded-xl border border-blue-200 bg-[var(--surface-subtle)] p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--foreground)]">
-                    {activeCall.is_ai_call
-                      ? "AI Post-Call Disposition"
-                      : "Mandatory Post-Call Disposition"}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {activeCall.is_ai_call && (
-                      <Badge variant="info" data-testid="ai-autofill-badge">
-                        Auto-filled by AI — review and confirm
-                      </Badge>
-                    )}
-                    {!activeCall.is_ai_call && (
-                      <Badge variant="warning">Required before finishing</Badge>
-                    )}
-                  </div>
-                </div>
-
-                {activeCall.is_ai_call && (
-                  <div className="rounded-xl border border-[var(--border)] bg-white p-3 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 font-medium text-[var(--foreground)]">
-                        <Volume2 className="h-3.5 w-3.5 text-blue-700" />
-                        {canPlayRecordings
-                          ? "Call Recording"
-                          : activeCall.recording_available
-                          ? "Recording saved"
-                          : "Recording status: pending"}
-                      </span>
-                      {canPlayRecordings && activeCall.recording_available ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleLoadAiRecording(activeCall.id)}
-                        >
-                          <Play className="h-3.5 w-3.5" />
-                          Play Recording
-                        </Button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
-                          <Lock className="h-3 w-3" />
-                          Admin access only
-                        </span>
+                <div
+                  data-testid="disposition-panel"
+                  className="space-y-4 rounded-xl border border-blue-200 bg-[var(--surface-subtle)] p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                      {activeCall.is_ai_call
+                        ? "AI Post-Call Outcome"
+                        : "Mandatory Call Outcome"}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeCall.is_ai_call && (
+                        <Badge variant="info" data-testid="ai-autofill-badge">
+                          Auto-filled by AI — review and confirm
+                        </Badge>
+                      )}
+                      {!activeCall.is_ai_call && (
+                        <Badge variant="warning">Required before finishing</Badge>
                       )}
                     </div>
-                    {canPlayRecordings && aiRecordingError && (
-                      <p className="mt-1.5 text-xs text-red-600">{aiRecordingError}</p>
-                    )}
-                    {canPlayRecordings && aiAudioUrl && (
-                      <audio controls src={aiAudioUrl} className="mt-2 w-full">
-                        Your browser does not support audio playback.
-                      </audio>
-                    )}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="disposition-select" className="text-xs font-medium text-[var(--text-body)]">
-                      Call Disposition
-                    </label>
-                    <Select
-                      id="disposition-select"
-                      value={disposition}
-                      onChange={(e) => setDisposition(e.target.value)}
-                    >
-                      {DISPOSITIONS.map((d) => (
-                        <option key={d.value} value={d.value}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-[var(--text-body)]">
-                      Customer Satisfaction Score (1–5)
-                    </label>
-                    <div className="flex gap-1.5" role="group" aria-label="Satisfaction Score">
-                      {[1, 2, 3, 4, 5].map((score) => (
-                        <button
-                          key={score}
-                          type="button"
-                          onClick={() => setSatisfactionScore(score)}
-                          className={cn(
-                            "h-9 w-9 rounded-xl border text-xs font-bold transition",
-                            satisfactionScore === score
-                              ? "border-blue-600 bg-blue-600 text-white"
-                              : "border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-[var(--surface-subtle)]"
-                          )}
-                        >
-                          {score}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="disp-summary" className="text-xs font-medium text-[var(--text-body)]">
-                      Call Summary
-                    </label>
-                    <Textarea
-                      id="disp-summary"
-                      placeholder="Concise summary of fitness goal, trial preference, or objection..."
-                      value={dispSummary}
-                      onChange={(e) => setDispSummary(e.target.value)}
-                      className="min-h-[40px]"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="disp-notes" className="text-xs font-medium text-[var(--text-body)]">
-                      Additional Notes
-                    </label>
-                    <Textarea
-                      id="disp-notes"
-                      placeholder="Optional internal notes..."
-                      value={dispNotes}
-                      onChange={(e) => setDispNotes(e.target.value)}
-                      className="min-h-[40px]"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
-                  <label className="flex items-center gap-2 text-xs font-medium text-[var(--foreground)]">
-                    <input
-                      type="checkbox"
-                      checked={scheduleFollowUp}
-                      onChange={(e) => setScheduleFollowUp(e.target.checked)}
-                      className="h-4 w-4 rounded border-[var(--border-input)] text-blue-700"
-                    />
-                    Schedule follow-up reminder
-                  </label>
-
-                  {scheduleFollowUp && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <label htmlFor="fu-title" className="text-xs font-medium text-[var(--text-body)]">
-                          Follow-up Title
-                        </label>
-                        <Input
-                          id="fu-title"
-                          value={followUpTitle}
-                          onChange={(e) => setFollowUpTitle(e.target.value)}
-                        />
+                  {activeCall.is_ai_call && (
+                    <div className="rounded-xl border border-[var(--border)] bg-white p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 font-medium text-[var(--foreground)]">
+                          <Volume2 className="h-3.5 w-3.5 text-blue-700" />
+                          {canPlayRecordings
+                            ? "Call Recording"
+                            : activeCall.recording_available
+                            ? "Recording saved"
+                            : "Recording status: pending"}
+                        </span>
+                        {canPlayRecordings && activeCall.recording_available ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleLoadAiRecording(activeCall.id)}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            Play Recording
+                          </Button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
+                            <Lock className="h-3 w-3" />
+                            Admin access only
+                          </span>
+                        )}
                       </div>
-                      <div className="space-y-1">
-                        <label htmlFor="fu-due" className="text-xs font-medium text-[var(--text-body)]">
-                          Due Date & Time
-                        </label>
-                        <Input
-                          id="fu-due"
-                          type="datetime-local"
-                          value={followUpDue}
-                          onChange={(e) => setFollowUpDue(e.target.value)}
-                        />
-                      </div>
+                      {canPlayRecordings && aiRecordingError && (
+                        <p className="mt-1.5 text-xs text-red-600">{aiRecordingError}</p>
+                      )}
+                      {canPlayRecordings && aiAudioUrl && (
+                        <audio controls src={aiAudioUrl} className="mt-2 w-full">
+                          Your browser does not support audio playback.
+                        </audio>
+                      )}
                     </div>
                   )}
-                </div>
 
-                <Button
-                  onClick={() => dispositionMutation.mutate()}
-                  disabled={dispositionMutation.isPending}
-                  className="w-full sm:w-auto"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {dispositionMutation.isPending ? "Saving..." : "Save Disposition & Update CRM"}
-                </Button>
-              </div>
-            )}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="disposition-select" className="text-xs font-medium text-[var(--text-body)]">
+                        Call Outcome
+                      </label>
+                      <Select
+                        id="disposition-select"
+                        value={disposition}
+                        onChange={(e) => setDisposition(e.target.value)}
+                      >
+                        {DISPOSITIONS.map((d) => (
+                          <option key={d.value} value={d.value}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-[var(--text-body)]">
+                        Customer Satisfaction Score (1–5)
+                      </label>
+                      <div className="flex gap-1.5" role="group" aria-label="Satisfaction Score">
+                        {[1, 2, 3, 4, 5].map((score) => (
+                          <button
+                            key={score}
+                            type="button"
+                            onClick={() => setSatisfactionScore(score)}
+                            className={cn(
+                              "h-9 w-9 rounded-xl border text-xs font-bold transition",
+                              satisfactionScore === score
+                                ? "border-blue-600 bg-blue-600 text-white"
+                                : "border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-[var(--surface-subtle)]"
+                            )}
+                          >
+                            {score}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="disp-summary" className="text-xs font-medium text-[var(--text-body)]">
+                        Call Summary
+                      </label>
+                      <Textarea
+                        id="disp-summary"
+                        placeholder="Concise summary of fitness goal, trial preference, or objection..."
+                        value={dispSummary}
+                        onChange={(e) => setDispSummary(e.target.value)}
+                        className="min-h-[40px]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="disp-notes" className="text-xs font-medium text-[var(--text-body)]">
+                        Additional Notes
+                      </label>
+                      <Textarea
+                        id="disp-notes"
+                        placeholder="Optional internal notes..."
+                        value={dispNotes}
+                        onChange={(e) => setDispNotes(e.target.value)}
+                        className="min-h-[40px]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+                    <label className="flex items-center gap-2 text-xs font-medium text-[var(--foreground)]">
+                      <input
+                        type="checkbox"
+                        checked={scheduleFollowUp}
+                        onChange={(e) => setScheduleFollowUp(e.target.checked)}
+                        className="h-4 w-4 rounded border-[var(--border-input)] text-blue-700"
+                      />
+                      Schedule follow-up reminder
+                    </label>
+
+                    {scheduleFollowUp && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label htmlFor="fu-title" className="text-xs font-medium text-[var(--text-body)]">
+                            Follow-up Title
+                          </label>
+                          <Input
+                            id="fu-title"
+                            value={followUpTitle}
+                            onChange={(e) => setFollowUpTitle(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label htmlFor="fu-due" className="text-xs font-medium text-[var(--text-body)]">
+                            Due Date &amp; Time
+                          </label>
+                          <Input
+                            id="fu-due"
+                            type="datetime-local"
+                            value={followUpDue}
+                            onChange={(e) => setFollowUpDue(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <Button
+                    onClick={() => dispositionMutation.mutate()}
+                    disabled={dispositionMutation.isPending}
+                    className="w-full sm:w-auto"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {dispositionMutation.isPending ? "Saving..." : "Save Call Outcome & Update CRM"}
+                  </Button>
+                </div>
+              )}
 
             {activeCall.disposition && (
               <div className="rounded-lg bg-green-600 px-3 py-2 text-xs font-medium text-white shadow-sm">
-                Saved disposition: <strong>{activeCall.disposition.disposition}</strong>
+                Saved call outcome: <strong>{activeCall.disposition.disposition}</strong>
                 {activeCall.disposition.notes ? ` — ${activeCall.disposition.notes}` : ""}
               </div>
             )}
           </CardContent>
         </Card>
       )}
-
-      {/* Split Workspace: Assigned Lead Queue + Selected Customer Focus */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle>Assigned Lead Queue</CardTitle>
-            <CardDescription>
-              Tap a lead to inspect details and initiate an authorized bridge call
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="max-h-[480px] space-y-2 overflow-y-auto">
-            {isLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-16 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
-                ))}
-              </div>
-            ) : leads.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[var(--muted-foreground)]">
-                No leads currently assigned to your queue.
-              </p>
-            ) : (
-              leads.map((lead) => {
-                const isSelected = selectedLead?.id === lead.id;
-                const eligibleForAi = isLeadEligibleForAiCall(lead);
-                const isAiCallingThisLead = aiCallMutation.isPending && aiCallingLeadId === lead.id;
-                return (
-                  <div
-                    key={lead.id}
-                    className={cn(
-                      "w-full rounded-xl border p-3.5 transition",
-                      isSelected
-                        ? "border-blue-600 bg-[var(--surface-muted)] ring-1 ring-blue-600"
-                        : "border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-muted)]"
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedLeadId(lead.id)}
-                      className="w-full text-left"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-[var(--foreground)]">
-                          {lead.customer_name}
-                        </span>
-                        <Badge variant={statusToBadgeVariant(lead.status)}>{lead.status}</Badge>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-                        <span className="font-mono-telemetry">{lead.customer_phone_e164}</span>
-                        <span className="uppercase">{lead.priority}</span>
-                      </div>
-                    </button>
-                    {eligibleForAi && (
-                      <div className="mt-2 flex justify-end border-t border-[var(--border-subtle)] pt-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={aiCallMutation.isPending}
-                          onClick={() => aiCallMutation.mutate(lead)}
-                        >
-                          {isAiCallingThisLead ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              AI is calling...
-                            </>
-                          ) : (
-                            <>
-                              <Bot className="h-3.5 w-3.5 text-blue-700" />
-                              AI Call
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="space-y-5 lg:col-span-7">
-          {selectedLead ? (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-lg">{selectedLead.customer_name}</CardTitle>
-                    <CardDescription>
-                      {selectedLead.customer_company || "Individual Prospect"} •{" "}
-                      {selectedLead.customer_city || selectedLead.branch_name || "Branch Lead"}
-                    </CardDescription>
-                  </div>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/customers/${selectedLead.customer_id}`}>
-                      Timeline
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5">
-                    <div className="text-[11px] uppercase text-[var(--muted-foreground)]">Customer Phone</div>
-                    <div className="font-mono-telemetry mt-0.5 text-base font-semibold text-[var(--foreground)]">
-                      {selectedLead.customer_phone_e164}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5">
-                    <div className="text-[11px] uppercase text-[var(--muted-foreground)]">Lead Status & Source</div>
-                    <div className="mt-1 flex items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(selectedLead.status)}>
-                        {selectedLead.status}
-                      </Badge>
-                      <span className="text-xs text-[var(--text-body)]">{selectedLead.source}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {selectedLead.notes && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 text-xs text-[var(--text-body)]">
-                    {selectedLead.notes}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Button
-                    size="lg"
-                    className="w-full"
-                    onClick={() => initiateMutation.mutate(selectedLead.id)}
-                    disabled={
-                      initiateMutation.isPending ||
-                      aiCallMutation.isPending ||
-                      hasPendingDisposition
-                    }
-                  >
-                    <PhoneOutgoing className="h-4 w-4" />
-                    {initiateMutation.isPending ? "Initiating Bridge..." : "Start Call"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="lg"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => aiCallMutation.mutate(selectedLead)}
-                    disabled={
-                      aiCallMutation.isPending ||
-                      !isLeadEligibleForAiCall(selectedLead)
-                    }
-                    title={
-                      isLeadEligibleForAiCall(selectedLead)
-                        ? "Place outbound AI qualification call"
-                        : "Unavailable: called within 24h or disposition pending"
-                    }
-                  >
-                    {aiCallMutation.isPending && aiCallingLeadId === selectedLead.id ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        AI is calling...
-                      </>
-                    ) : (
-                      <>
-                        <Bot className="h-4 w-4 text-blue-700" />
-                        {isLeadEligibleForAiCall(selectedLead) ? "AI Call" : "AI Call (24h Cooldown)"}
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardContent className="py-10 text-center text-sm text-[var(--muted-foreground)]">
-                Select a lead from your queue to start calling.
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Personal Recent Calls */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent Calls</CardTitle>
-              <CardDescription>Recordings are restricted to authorized administrators</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {(recentCalls?.items || []).slice(0, 5).map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs"
-                >
-                  <div>
-                    <span className="font-medium text-[var(--foreground)]">
-                      {c.customer_name || c.to_e164}
-                    </span>
-                    <span className="ml-2 text-[var(--muted-foreground)]">{formatUtcToLocal(c.created_at)}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {c.is_ai_call && <Badge variant="info">AI</Badge>}
-                    <Badge variant={statusToBadgeVariant(c.status)}>{c.status}</Badge>
-                    {c.disposition && (
-                      <Badge variant="info">{c.disposition.disposition}</Badge>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
     </div>
   );
 }

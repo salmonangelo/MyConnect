@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Plus, UserPlus } from "lucide-react";
+import { Building2, ChevronDown, ChevronRight, Plus, UserPlus } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import type { Branch, Team, UserSummary } from "@/lib/types";
@@ -18,6 +18,9 @@ export default function TeamManagementPage() {
   const queryClient = useQueryClient();
   const [msg, setMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showCreateBranch, setShowCreateBranch] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
 
   // Branch create
   const [branchName, setBranchName] = useState("");
@@ -142,13 +145,22 @@ export default function TeamManagementPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
-          Branches, Teams & Extensions
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          Organization hierarchy with unique employee extensions and E.164 phone endpoints.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
+            Studios &amp; Trainers
+          </h1>
+          <p className="text-sm text-[var(--muted-foreground)]">
+            Organization hierarchy with unique employee extensions and E.164 phone endpoints.
+          </p>
+        </div>
+
+        {(user?.role === "super_admin" || user?.role === "branch_admin") && (
+          <Button size="sm" onClick={() => setShowCreateUser((v) => !v)}>
+            <UserPlus className="h-3.5 w-3.5" />
+            Create User
+          </Button>
+        )}
       </div>
 
       {errMsg && (
@@ -164,57 +176,73 @@ export default function TeamManagementPage() {
 
       {/* Team & Studio KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-blue-700 bg-blue-700 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Studios &amp; Branches</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Studios &amp; Branches
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {branches.length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Configured studio locations</CardContent>
+            <p className="text-xs text-blue-100/90">Configured studio locations</p>
+          </CardContent>
         </Card>
-        <Card className="border-blue-600 bg-blue-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Team Directory</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Team Directory
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {users.length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Users in branch scope</CardContent>
+            <p className="text-xs text-blue-100/90">Users in branch scope</p>
+          </CardContent>
         </Card>
-        <Card className="border-emerald-600 bg-emerald-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-emerald-100">Active Accounts</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-emerald-800/35 bg-emerald-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-emerald-100">
+              Active Accounts
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {users.filter((u) => u.is_active).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-emerald-100">Enabled extensions &amp; logins</CardContent>
+            <p className="text-xs text-emerald-100">Enabled extensions &amp; logins</p>
+          </CardContent>
         </Card>
-        <Card className="border-blue-700 bg-blue-700 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Teams Configured</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Teams Configured
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {teams.length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Assigned calling pods</CardContent>
+            <p className="text-xs text-blue-100/90">Assigned calling pods</p>
+          </CardContent>
         </Card>
       </div>
 
       {/* Branches Section */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-blue-700" />
-            Branches ({branches.length})
-          </CardTitle>
-          <CardDescription>
-            Branches isolate CRM leads and team activity; telephony numbers remain centralized.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-blue-700" />
+              Branches ({branches.length})
+            </CardTitle>
+            <CardDescription>
+              Branches isolate CRM leads and team activity; phone lines remain centralized.
+            </CardDescription>
+          </div>
+          {user?.role === "super_admin" && (
+            <Button variant="outline" size="sm" onClick={() => setShowCreateBranch((v) => !v)}>
+              <Plus className="h-3.5 w-3.5" />
+              {showCreateBranch ? "Hide Branch Form" : "Add Branch"}
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {user?.role === "super_admin" && (
+          {user?.role === "super_admin" && showCreateBranch && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
               <Input
                 placeholder="Branch Name (e.g. Pune East)"
@@ -231,9 +259,9 @@ export default function TeamManagementPage() {
                 value={branchCity}
                 onChange={(e) => setBranchCity(e.target.value)}
               />
-              <Button onClick={() => createBranchMutation.mutate()}>
+              <Button variant="outline" onClick={() => createBranchMutation.mutate()}>
                 <Plus className="h-3.5 w-3.5" />
-                Add Branch
+                Save Branch
               </Button>
             </div>
           )}
@@ -253,12 +281,12 @@ export default function TeamManagementPage() {
       </Card>
 
       {/* Create User + Extension */}
-      {(user?.role === "super_admin" || user?.role === "branch_admin") && (
+      {(user?.role === "super_admin" || user?.role === "branch_admin") && showCreateUser && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <UserPlus className="h-4 w-4 text-blue-700" />
-              Create Team Member & Extension
+              New Team Member &amp; Extension
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
@@ -297,7 +325,7 @@ export default function TeamManagementPage() {
               value={uPhone}
               onChange={(e) => setUPhone(e.target.value)}
             />
-            <Button onClick={() => createUserMutation.mutate()}>Create User</Button>
+            <Button variant="outline" onClick={() => createUserMutation.mutate()}>Save User</Button>
           </CardContent>
         </Card>
       )}
@@ -317,50 +345,88 @@ export default function TeamManagementPage() {
                   <th className="py-2 pr-4">Role</th>
                   <th className="py-2 pr-4">Branch</th>
                   <th className="py-2 pr-4">Extension</th>
-                  <th className="py-2 pr-4">Endpoint</th>
-                  <th className="py-2 pr-4">Recordings</th>
-                  <th className="py-2 text-right">Status</th>
+                  <th className="py-2 pr-4">Status</th>
+                  <th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-blue-50/60">
-                    <td className="py-2.5 pr-4">
-                      <div className="font-medium text-[var(--foreground)]">{u.full_name}</div>
-                      <div className="text-xs text-[var(--muted-foreground)]">{u.email}</div>
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <Badge variant="neutral">{u.role}</Badge>
-                    </td>
-                    <td className="py-2.5 pr-4 text-xs text-[var(--text-body)]">{u.branch_name || "Org-Wide"}</td>
-                    <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.extension || "—"}</td>
-                    <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.phone_e164 || "—"}</td>
-                    <td className="py-2.5 pr-4 text-xs">
-                      {u.recording_access_authorized ? (
-                        <Badge variant="success">Authorized</Badge>
-                      ) : (
-                        <Badge variant="neutral">Denied</Badge>
+                {users.map((u) => {
+                  const isEditing = editingUserId === u.id;
+                  return (
+                    <React.Fragment key={u.id}>
+                      <tr className="hover:bg-blue-50/60">
+                        <td className="py-2.5 pr-4">
+                          <div className="font-medium text-[var(--foreground)]">{u.full_name}</div>
+                          <div className="text-xs text-[var(--muted-foreground)]">{u.email}</div>
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <Badge variant="neutral">{u.role}</Badge>
+                        </td>
+                        <td className="py-2.5 pr-4 text-xs text-[var(--text-body)]">{u.branch_name || "Org-Wide"}</td>
+                        <td className="font-mono-telemetry py-2.5 pr-4 text-xs">{u.extension || "—"}</td>
+                        <td className="py-2.5 pr-4">
+                          <Badge variant={statusToBadgeVariant(u.is_active ? "active" : "denied")}>
+                            {u.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditingUserId((prev) => (prev === u.id ? null : u.id))}
+                          >
+                            {isEditing ? (
+                              <>
+                                Close <ChevronDown className="h-3.5 w-3.5" />
+                              </>
+                            ) : (
+                              <>
+                                Edit <ChevronRight className="h-3.5 w-3.5" />
+                              </>
+                            )}
+                          </Button>
+                        </td>
+                      </tr>
+                      {isEditing && (
+                        <tr className="bg-[var(--surface-subtle)]">
+                          <td colSpan={6} className="px-4 py-3 text-xs text-[var(--text-body)]">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                              <div className="flex flex-wrap items-center gap-4">
+                                <div>
+                                  <span className="font-semibold text-[var(--foreground)]">Phone Endpoint: </span>
+                                  <span className="font-mono-telemetry">{u.phone_e164 || "—"}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-semibold text-[var(--foreground)]">Recording Access:</span>
+                                  {u.recording_access_authorized ? (
+                                    <Badge variant="success">Authorized</Badge>
+                                  ) : (
+                                    <Badge variant="neutral">Denied</Badge>
+                                  )}
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-[var(--foreground)]">Availability: </span>
+                                  <span>{u.availability_status || "available"}</span>
+                                </div>
+                              </div>
+
+                              {(user?.role === "super_admin" || user?.role === "branch_admin") &&
+                                u.id !== user.id && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => toggleActiveMutation.mutate(u)}
+                                  >
+                                    {u.is_active ? "Deactivate Account" : "Activate Account"}
+                                  </Button>
+                                )}
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Badge variant={statusToBadgeVariant(u.is_active ? "active" : "denied")}>
-                          {u.is_active ? "Active" : "Inactive"}
-                        </Badge>
-                        {(user?.role === "super_admin" || user?.role === "branch_admin") &&
-                          u.id !== user.id && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => toggleActiveMutation.mutate(u)}
-                            >
-                              {u.is_active ? "Deactivate" : "Activate"}
-                            </Button>
-                          )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

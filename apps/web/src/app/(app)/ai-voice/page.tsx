@@ -655,8 +655,8 @@ export default function AIVoiceDemoPage() {
       </div>
 
       {aiConfig && (!aiConfig.is_enabled || !aiConfig.browser_voice_enabled) && (
-        <Card className="border-amber-200 bg-amber-50">
-          <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="border border-amber-300 bg-amber-50">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-center gap-2 text-sm text-amber-900">
               <ShieldAlert className="h-4 w-4 shrink-0" />
               <span>
@@ -862,8 +862,8 @@ export default function AIVoiceDemoPage() {
         </div>
 
         {aiConfig && (!aiConfig.is_enabled || !aiConfig.tone_voice_enabled) && (
-          <Card className="border-amber-200 bg-amber-50">
-            <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <Card className="border border-amber-300 bg-amber-50">
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div className="flex items-center gap-2 text-sm text-amber-900">
                 <ShieldAlert className="h-4 w-4 shrink-0" />
                 <span>

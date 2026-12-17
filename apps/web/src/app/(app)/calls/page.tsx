@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Lock, Play, Volume2 } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Lock, Play, Volume2, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError, getApiRootOrigin } from "@/lib/api-client";
 import type { CallDetail, CallRecord } from "@/lib/types";
@@ -12,11 +12,44 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 
+const OUTCOME_TO_CALL_STATUS: Record<string, string> = {
+  answered: "completed",
+  completed: "completed",
+  connected: "connected",
+  in_progress: "connected",
+  "in progress": "connected",
+  busy: "busy",
+  no_answer: "no_answer",
+  "no answer": "no_answer",
+  missed: "missed",
+  failed: "failed",
+  ringing: "ringing",
+};
+
 export default function CallsPage() {
   const { user, hasPermission } = useAuth();
   const [direction, setDirection] = useState("");
   const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const rawStatus = (sp.get("status") ?? "").trim().toLowerCase();
+    const rawOutcome = (sp.get("outcome") ?? "").trim().toLowerCase();
+    const rawDirection = (sp.get("direction") ?? "").trim().toLowerCase();
+
+    const resolvedStatus =
+      OUTCOME_TO_CALL_STATUS[rawStatus] ||
+      OUTCOME_TO_CALL_STATUS[rawOutcome] ||
+      rawStatus;
+    if (resolvedStatus) setStatus(resolvedStatus);
+    if (rawDirection === "incoming" || rawDirection === "outgoing") {
+      setDirection(rawDirection);
+    }
+  }, []);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
+  const [showRecordingDetails, setShowRecordingDetails] = useState(false);
+  const [showProviderEvents, setShowProviderEvents] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [recordingError, setRecordingError] = useState<string | null>(null);
 
@@ -58,76 +91,107 @@ export default function CallsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
-            Call History & Inspector
+            Call Logs
           </h1>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Telephony call lifecycle, provider events, CRM dispositions, and gated audio playback.
+            Call logs, CRM call outcomes, and recording access. Click a row to inspect details.
           </p>
-        </div>
-
-        <div className="flex gap-2">
-          <Select value={direction} onChange={(e) => setDirection(e.target.value)} className="w-36">
-            <option value="">All Directions</option>
-            <option value="outgoing">Outgoing</option>
-            <option value="incoming">Incoming</option>
-          </Select>
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-36">
-            <option value="">All States</option>
-            {["completed", "connected", "ringing", "missed", "busy", "no_answer", "failed"].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
         </div>
       </div>
 
       {/* Calls Summary KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-blue-700 bg-blue-700 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">Total Calls Logged</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              Total Calls Logged
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {data?.total ?? 0}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Scoped telephony log</CardContent>
+            <p className="text-xs text-blue-100/90">Scoped telephony log</p>
+          </CardContent>
         </Card>
-        <Card className="border-emerald-600 bg-emerald-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-emerald-100">Connected / Completed</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-emerald-800/35 bg-emerald-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-emerald-100">
+              Connected / Completed
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {(data?.items || []).filter((c) => ["connected", "completed"].includes(c.status)).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-emerald-100">Completed conversations in view</CardContent>
+            <p className="text-xs text-emerald-100">Completed conversations in view</p>
+          </CardContent>
         </Card>
-        <Card className="border-rose-600 bg-rose-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-rose-100">Missed / Failed / Busy</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-rose-800/35 bg-rose-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-rose-100">
+              Missed / Failed / Busy
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {(data?.items || []).filter((c) => ["missed", "failed", "busy", "no_answer"].includes(c.status)).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-rose-100">Unanswered attempts in view</CardContent>
+            <p className="text-xs text-rose-100">Unanswered attempts in view</p>
+          </CardContent>
         </Card>
-        <Card className="border-blue-600 bg-blue-600 text-white">
-          <CardHeader className="pb-1">
-            <CardDescription className="text-blue-100/90">AI Qualified Calls</CardDescription>
+        <Card className="theme-card-solid flex min-h-[116px] flex-col justify-center border border-blue-800/35 bg-blue-600 text-white hover:-translate-y-0.5">
+          <CardContent className="flex flex-col justify-center gap-2 p-4 sm:p-6">
+            <CardDescription className="text-xs font-medium text-blue-100/90">
+              AI Qualified Calls
+            </CardDescription>
             <CardTitle className="font-mono-telemetry text-2xl font-bold text-white">
               {(data?.items || []).filter((c) => c.is_ai_call).length}
             </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-blue-100/90">Auto-filled &amp; recorded in view</CardContent>
+            <p className="text-xs text-blue-100/90">Auto-filled &amp; recorded in view</p>
+          </CardContent>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardContent className="pt-4">
+        <Card className={selectedCallId ? "lg:col-span-7" : "lg:col-span-12"}>
+          <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">Recent Calls ({data?.total ?? 0})</CardTitle>
+              <CardDescription>Select a call row to view recording details and provider events</CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {(status || direction) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatus("");
+                    setDirection("");
+                    if (typeof window !== "undefined") {
+                      window.history.replaceState(null, "", window.location.pathname);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                >
+                  <span>
+                    Filter: {[direction, status].filter(Boolean).join(" • ")}
+                  </span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+              <Select value={direction} onChange={(e) => setDirection(e.target.value)} className="w-36">
+                <option value="">All Directions</option>
+                <option value="outgoing">Outgoing</option>
+                <option value="incoming">Incoming</option>
+              </Select>
+              <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-36">
+                <option value="">All States</option>
+                {["completed", "connected", "ringing", "missed", "busy", "no_answer", "failed"].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-2">
             {isLoading ? (
               <div className="h-48 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
             ) : (
@@ -139,7 +203,7 @@ export default function CallsPage() {
                       <th className="py-2.5 pr-3">Agent</th>
                       <th className="py-2.5 pr-3">Direction</th>
                       <th className="py-2.5 pr-3">State</th>
-                      <th className="py-2.5 pr-3">Disposition</th>
+                      <th className="py-2.5 pr-3">Call Outcome</th>
                       <th className="py-2.5 text-right">Duration</th>
                     </tr>
                   </thead>
@@ -147,8 +211,11 @@ export default function CallsPage() {
                     {(data?.items || []).map((c) => (
                       <tr
                         key={c.id}
+                        data-sound="click"
                         onClick={() => {
-                          setSelectedCallId(c.id);
+                          setSelectedCallId((prev) => (prev === c.id ? null : c.id));
+                          setShowRecordingDetails(false);
+                          setShowProviderEvents(false);
                           setAudioUrl(null);
                           setRecordingError(null);
                         }}
@@ -196,21 +263,32 @@ export default function CallsPage() {
           </CardContent>
         </Card>
 
+        {selectedCallId && (
         <Card className="lg:col-span-5">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <CardTitle>Call Detail</CardTitle>
-              {callDetail?.is_ai_call && (
-                <Badge variant="info" className="gap-1">
-                  <Bot className="h-3 w-3" />
-                  AI
-                </Badge>
-              )}
+              <div className="flex items-center gap-2">
+                <CardTitle>Call Detail</CardTitle>
+                {callDetail?.is_ai_call && (
+                  <Badge variant="info" className="gap-1">
+                    <Bot className="h-3 w-3" />
+                    AI
+                  </Badge>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Close call detail"
+                onClick={() => setSelectedCallId(null)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:bg-blue-50 hover:text-[var(--foreground)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
             <CardDescription>
               {callDetail
                 ? `Call SID: ${callDetail.provider_call_id || callDetail.id}`
-                : "Select a call row to inspect legs, events, and recording eligibility."}
+                : "Loading call details..."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -227,52 +305,67 @@ export default function CallsPage() {
                   </div>
                 </div>
 
-                {/* Recording Access Panel */}
+                {/* Recording Details (Progressive Disclosure) */}
                 <div className="rounded-xl border border-[var(--border)] p-3.5">
-                  <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowRecordingDetails((v) => !v)}
+                    className="flex w-full items-center justify-between text-left text-xs font-semibold text-[var(--foreground)]"
+                  >
                     <span className="flex items-center gap-1.5">
                       <Volume2 className="h-4 w-4 text-blue-700" />
-                      Call Recording
+                      Call Recording Details
                     </span>
-                    {!canPlayRecordings && <Lock className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />}
-                  </div>
-
-                  {!canPlayRecordings ? (
-                    <p className="text-xs text-[var(--muted-foreground)]">
-                      {callDetail.recording_available
-                        ? "Recording saved. Playback is restricted to explicitly authorized administrators."
-                        : "Recording playback is restricted to explicitly authorized administrators."}
-                    </p>
-                  ) : !callDetail.recording_available ? (
-                    <p className="text-xs text-[var(--muted-foreground)]">No recording artifact available.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleLoadRecording(callDetail.id)}
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        Generate 60s Signed Playback Link
-                      </Button>
-                      {recordingError && (
-                        <p className="text-xs text-red-600">{recordingError}</p>
+                    <span className="flex items-center gap-1 text-blue-700">
+                      {!canPlayRecordings && <Lock className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />}
+                      {showRecordingDetails ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
                       )}
-                      {audioUrl && (
-                        <audio controls src={audioUrl} className="mt-2 w-full">
-                          Your browser does not support audio playback.
-                        </audio>
+                    </span>
+                  </button>
+
+                  {showRecordingDetails && (
+                    <div className="mt-3">
+                      {!canPlayRecordings ? (
+                        <p className="text-xs text-[var(--muted-foreground)]">
+                          {callDetail.recording_available
+                            ? "Recording saved. Playback is restricted to explicitly authorized administrators."
+                            : "Recording playback is restricted to explicitly authorized administrators."}
+                        </p>
+                      ) : !callDetail.recording_available ? (
+                        <p className="text-xs text-[var(--muted-foreground)]">No recording artifact available.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleLoadRecording(callDetail.id)}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            Generate 60s Signed Playback Link
+                          </Button>
+                          {recordingError && (
+                            <p className="text-xs text-red-600">{recordingError}</p>
+                          )}
+                          {audioUrl && (
+                            <audio controls src={audioUrl} className="mt-2 w-full">
+                              Your browser does not support audio playback.
+                            </audio>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
                 </div>
 
-                {/* Auto-Filled Disposition & AI Transcript Side Panel */}
+                {/* Auto-Filled Call Outcome & AI Transcript Side Panel */}
                 {(callDetail.disposition || callDetail.is_ai_call) && (
                   <div className="space-y-2 rounded-xl border border-blue-200 bg-[var(--surface-subtle)] p-3.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--foreground)]">
-                        Disposition Form
+                        Call Outcome Form
                       </span>
                       {callDetail.disposition?.is_ai_auto_filled && (
                         <Badge variant="info">Auto-filled by AI</Badge>
@@ -321,7 +414,7 @@ export default function CallsPage() {
                         )}
                       </div>
                     ) : (
-                      <p className="text-[var(--muted-foreground)]">Disposition status: {callDetail.disposition_status}</p>
+                      <p className="text-[var(--muted-foreground)]">Call outcome status: {callDetail.disposition_status}</p>
                     )}
 
                     {callDetail.ai_transcript && (
@@ -335,29 +428,41 @@ export default function CallsPage() {
                   </div>
                 )}
 
-                {/* Legs & Events */}
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase text-[var(--muted-foreground)]">
-                    Provider Events ({callDetail.events.length})
-                  </div>
-                  {callDetail.events.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs"
-                    >
-                      <span className="font-mono-telemetry">{ev.event_type}</span>
-                      <span className="text-[var(--muted-foreground)]">{formatUtcToLocal(ev.created_at)}</span>
+                {/* Provider Events (Progressive Disclosure) */}
+                <div className="rounded-xl border border-[var(--border)] p-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowProviderEvents((v) => !v)}
+                    className="flex w-full items-center justify-between text-left text-xs font-semibold uppercase text-[var(--muted-foreground)]"
+                  >
+                    <span>Provider Events ({callDetail.events.length})</span>
+                    {showProviderEvents ? (
+                      <ChevronDown className="h-4 w-4 text-blue-700" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-blue-700" />
+                    )}
+                  </button>
+                  {showProviderEvents && (
+                    <div className="mt-2.5 space-y-2">
+                      {callDetail.events.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs"
+                        >
+                          <span className="font-mono-telemetry">{ev.event_type}</span>
+                          <span className="text-[var(--muted-foreground)]">{formatUtcToLocal(ev.created_at)}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
               </>
             ) : (
-              <p className="py-10 text-center text-xs text-[var(--muted-foreground)]">
-                Click any call in the history table to view details.
-              </p>
+              <div className="h-32 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
             )}
           </CardContent>
         </Card>
+        )}
       </div>
     </div>
   );
