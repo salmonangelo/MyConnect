@@ -123,7 +123,8 @@ async def submit_public_enquiry(
         and settings.EXOTEL_ACCOUNT_SID
         and settings.EXOTEL_API_KEY
         and settings.EXOTEL_API_TOKEN
-        and settings.EXOTEL_APP_ID
+        and settings.EXOTEL_FLOW_ID
+        and settings.EXOTEL_CALLER_ID
     )
     if exotel_ready and res.reference_id:
         asyncio.create_task(_trigger_zero_pii_exotel_call(res.reference_id))

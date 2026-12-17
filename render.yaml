@@ -46,7 +46,7 @@ services:
         sync: false
       - key: EXOTEL_SUBDOMAIN
         value: api.exotel.com
-      - key: EXOTEL_APP_ID
+      - key: EXOTEL_FLOW_ID
         sync: false
       - key: EXOTEL_CALLER_ID
         sync: false
