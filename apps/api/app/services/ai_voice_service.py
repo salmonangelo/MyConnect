@@ -19,7 +19,7 @@ from app.integrations.ai import (
     get_stt_provider,
     get_tts_provider,
 )
-from app.models.ai import AIAgentConfig
+from app.models.ai import AIAgentConfig, AICallSession
 from app.models.base import utc_now
 from app.models.crm import Customer, Lead
 from app.schemas.ai_conversation import (
@@ -342,14 +342,43 @@ async def start_browser_voice_session(
         )
         return tts_resp.audio_bytes, tts_resp.mime_type, tts_resp.latency_ms
 
-    detail, audio_bytes, audio_mime, tts_ms = await ai_conversation_service._start_ai_session(
-        db,
-        actor,
-        AISessionCreateRequest(lead_id=payload.lead_id, language=payload.language),
-        channel="browser_voice",
-        provider=provider,
-        greeting_tts_callback=_synthesize_greeting,
-    )
+    try:
+        detail, audio_bytes, audio_mime, tts_ms = await ai_conversation_service._start_ai_session(
+            db,
+            actor,
+            AISessionCreateRequest(lead_id=payload.lead_id, language=payload.language),
+            channel="browser_voice",
+            provider=provider,
+            greeting_tts_callback=_synthesize_greeting,
+        )
+    except ConflictError:
+        existing = (
+            await db.execute(
+                select(AICallSession)
+                .where(
+                    AICallSession.organization_id == actor.organization_id,
+                    AICallSession.lead_id == payload.lead_id,
+                    AICallSession.channel == "browser_voice",
+                    AICallSession.status == "active",
+                )
+                .order_by(AICallSession.created_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if not existing:
+            raise
+        detail = await ai_conversation_service.get_session_detail(db, actor, existing.id)
+        last_assistant = next(
+            (m.content_text for m in reversed(detail.messages) if m.role == "assistant"),
+            detail.messages[0].content_text if detail.messages else "",
+        )
+        return AIBrowserVoiceSessionResponse(
+            session=detail,
+            greeting_text=last_assistant,
+            audio_base64="",
+            audio_mime_type="audio/wav",
+            tts_latency_ms=0,
+        )
     greeting_text = detail.messages[0].content_text if detail.messages else ""
     encoded_audio = base64.b64encode(audio_bytes or b"").decode("ascii")
     return AIBrowserVoiceSessionResponse(

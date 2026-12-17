@@ -327,7 +327,8 @@ def _is_channel_enabled(cfg: AIAgentConfig, channel: str) -> bool:
     if channel == "exotel_voice":
         return cfg.exotel_voice_enabled
     if channel == "tone_voice":
-        return get_settings().TONE_VOICE_ENABLED and cfg.tone_voice_enabled
+        settings = get_settings()
+        return settings.TONE_VOICE_ENABLED and cfg.tone_voice_enabled
     return False
 
 

@@ -1,8 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Dumbbell, Flame, ShieldCheck } from "lucide-react";
+import {
+  CheckCircle2,
+  Dumbbell,
+  Flame,
+  Loader2,
+  Mic,
+  PhoneCall,
+  PhoneIncoming,
+  PhoneOff,
+  Send,
+  ShieldCheck,
+  Square,
+  Volume2,
+} from "lucide-react";
 import { API_BASE_URL } from "@/lib/api-client";
 import { BRAND, SLAM_SERVICES } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
@@ -19,7 +32,187 @@ export default function PublicEnquiryPage() {
   const [websiteHp, setWebsiteHp] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [aiCallTriggered, setAiCallTriggered] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Judge live incoming AI call state
+  const [callState, setCallState] = useState<"idle" | "ringing" | "connected" | "ended">("idle");
+  const [callSessionId, setCallSessionId] = useState<string | null>(null);
+  const [routedInfo, setRoutedInfo] = useState<{ branch?: string | null; caller?: string | null }>({});
+  const [callMessages, setCallMessages] = useState<Array<{ role: string; text: string }>>([]);
+  const [callExtraction, setCallExtraction] = useState<Record<string, unknown>>({});
+  const [callElapsed, setCallElapsed] = useState(0);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isSendingTurn, setIsSendingTurn] = useState(false);
+  const [liveSpeechText, setLiveSpeechText] = useState("");
+  const [typedReply, setTypedReply] = useState("");
+  const [callError, setCallError] = useState<string | null>(null);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const speechRecRef = useRef<{
+    continuous: boolean;
+    interimResults: boolean;
+    lang: string;
+    onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+    onerror: (() => void) | null;
+    start: () => void;
+    stop: () => void;
+  } | null>(null);
+  const transcriptRef = useRef("");
+
+  const speakAloud = (text: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-IN";
+      window.speechSynthesis.speak(u);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    if (callState !== "connected") return;
+    const id = setInterval(() => setCallElapsed((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [callState]);
+
+  const handleAnswerIncomingCall = async () => {
+    if (!submittedRef) return;
+    setCallError(null);
+    try {
+      const resp = await fetch(`${API_BASE_URL}/public/enquiries/${submittedRef}/voice/start`, {
+        method: "POST",
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || "Unable to connect AI call");
+      setCallSessionId(data.session_id);
+      setRoutedInfo({ branch: data.branch_name, caller: data.caller_name });
+      setCallMessages([{ role: "assistant", text: data.greeting_text }]);
+      setCallExtraction(data.extraction || {});
+      setCallElapsed(0);
+      setCallState("connected");
+      speakAloud(data.greeting_text);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Failed to connect AI call");
+    }
+  };
+
+  const sendPublicTurn = async (audioBlob: Blob | null, text: string) => {
+    if (!submittedRef || !callSessionId) return;
+    setIsSendingTurn(true);
+    setCallError(null);
+    try {
+      const form = new FormData();
+      form.append("session_id", callSessionId);
+      if (text.trim()) form.append("transcript", text.trim());
+      if (audioBlob) form.append("audio", audioBlob, "turn.webm");
+      const resp = await fetch(`${API_BASE_URL}/public/enquiries/${submittedRef}/voice/turn`, {
+        method: "POST",
+        body: form,
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || "Unable to process speech");
+      setCallMessages((prev) => [
+        ...prev,
+        { role: "customer", text: data.user_text },
+        { role: "assistant", text: data.reply_text },
+      ]);
+      setCallExtraction(data.extraction || {});
+      speakAloud(data.reply_text);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Voice turn failed");
+    } finally {
+      setIsSendingTurn(false);
+      setLiveSpeechText("");
+      transcriptRef.current = "";
+    }
+  };
+
+  const startMic = async () => {
+    setCallError(null);
+    setLiveSpeechText("");
+    transcriptRef.current = "";
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg", "audio/mp4"].find(
+        (m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)
+      );
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        void sendPublicTurn(blob, transcriptRef.current);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+
+      const win = window as unknown as {
+        SpeechRecognition?: new () => NonNullable<typeof speechRecRef.current>;
+        webkitSpeechRecognition?: new () => NonNullable<typeof speechRecRef.current>;
+      };
+      const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+      if (SpeechRec) {
+        const rec = new SpeechRec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = "en-IN";
+        rec.onresult = (ev) => {
+          let full = "";
+          for (let i = 0; i < ev.results.length; i += 1) {
+            full += `${ev.results[i][0]?.transcript || ""} `;
+          }
+          const cleaned = full.trim();
+          transcriptRef.current = cleaned;
+          setLiveSpeechText(cleaned);
+        };
+        rec.onerror = () => {};
+        rec.start();
+        speechRecRef.current = rec;
+      }
+      setIsRecording(true);
+    } catch {
+      setCallError("Microphone unavailable or blocked. Type your response below.");
+    }
+  };
+
+  const stopMic = () => {
+    setIsRecording(false);
+    if (speechRecRef.current) {
+      try {
+        speechRecRef.current.stop();
+      } catch {
+        // ignore
+      }
+      speechRecRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const handleEndCall = async () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (submittedRef && callSessionId) {
+      const form = new FormData();
+      form.append("session_id", callSessionId);
+      await fetch(`${API_BASE_URL}/public/enquiries/${submittedRef}/voice/complete`, {
+        method: "POST",
+        body: form,
+      }).catch(() => {});
+    }
+    setCallState("ended");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +252,8 @@ export default function PublicEnquiryPage() {
         throw new Error(data.detail || "Unable to submit enquiry right now.");
       }
       setSubmittedRef(String(data.reference_id || "RECEIVED"));
+      setAiCallTriggered(Boolean(data.ai_call_triggered));
+      setCallState(data.ai_call_triggered ? "idle" : "ringing");
     } catch (err) {
       if (err instanceof TypeError) {
         setErrorMsg(
@@ -132,23 +327,236 @@ export default function PublicEnquiryPage() {
           </CardHeader>
           <CardContent>
             {submittedRef ? (
-              <div
-                data-testid="enquiry-success"
-                className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
-              >
-                <div className="flex items-center gap-2 font-semibold">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                  Trial Request Received
+              <div className="space-y-4">
+                <div
+                  data-testid="enquiry-success"
+                  className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+                >
+                  <div className="flex items-center gap-2 font-semibold">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                    Trial Request Received
+                  </div>
+                  <p className="text-xs text-emerald-800">
+                    Reference ID: <span className="font-mono-telemetry font-semibold">{submittedRef}</span>.
+                    Thank you, {name}. Our nearest Chennai studio team has received your {goal} enquiry.
+                  </p>
                 </div>
-                <p className="text-xs text-emerald-800">
-                  Reference ID: <span className="font-mono-telemetry font-semibold">{submittedRef}</span>.
-                  Thank you, {name}. Our nearest Chennai studio team has received your {goal} enquiry.
-                </p>
+
+                {/* Instant Incoming AI Call for Judge / Customer */}
+                {aiCallTriggered && (
+                  <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+                    <div className="flex items-center gap-2 text-sm font-semibold">
+                      <PhoneCall className="h-4 w-4 text-emerald-700" />
+                      Exotel + Gemini Live AI is calling your phone now
+                    </div>
+                    <p className="text-xs leading-relaxed text-emerald-800">
+                      Zero-PII protection active: your name and phone stay inside SLAM CRM, while Gemini Live only sees a random coded session ID and saves your trial preferences back to our studio consultant.
+                    </p>
+                  </div>
+                )}
+
+                {callState === "ringing" && (
+                  <div className="space-y-3 rounded-xl border-2 border-emerald-500 bg-slate-900 p-4 text-white shadow-lg">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 animate-pulse items-center justify-center rounded-full bg-emerald-500 text-white">
+                          <PhoneIncoming className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold">Incoming AI Call • SLAM Fitness</div>
+                          <div className="text-xs text-slate-300">+91 44 0000 2000 • Instant Qualification</div>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={handleAnswerIncomingCall}
+                        className="bg-emerald-500 text-white hover:bg-emerald-600"
+                      >
+                        <PhoneCall className="h-4 w-4" />
+                        Answer Call
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {callState === "connected" && (
+                  <div className="space-y-3 rounded-xl border-2 border-blue-600 bg-white p-4 shadow-md">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold text-[var(--foreground)]">
+                          Connected • SLAM AI Voice Agent
+                        </div>
+                        <div className="text-xs text-[var(--muted-foreground)]">
+                          {routedInfo.branch ? `Studio: ${routedInfo.branch}` : "Nearest Studio"}
+                          {routedInfo.caller ? ` • Assigned Caller: ${routedInfo.caller}` : ""}
+                        </div>
+                      </div>
+                      <span className="font-mono-telemetry rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                        {String(Math.floor(callElapsed / 60)).padStart(2, "0")}:
+                        {String(callElapsed % 60).padStart(2, "0")}
+                      </span>
+                    </div>
+
+                    {callError && (
+                      <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                        {callError}
+                      </div>
+                    )}
+
+                    <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+                      {callMessages.map((m, i) => (
+                        <div
+                          key={i}
+                          className={
+                            m.role === "assistant"
+                              ? "rounded-lg border border-[var(--border-subtle)] bg-white p-2 text-[var(--foreground)]"
+                              : "ml-6 rounded-lg bg-blue-600 p-2 text-white"
+                          }
+                        >
+                          <span className="font-semibold">
+                            {m.role === "assistant" ? "AI Agent: " : "You: "}
+                          </span>
+                          {m.text}
+                        </div>
+                      ))}
+                      {isRecording && (
+                        <div className="rounded-lg border border-blue-300 bg-blue-50 p-2 text-blue-900">
+                          Listening... {liveSpeechText || "Speak into your microphone"}
+                        </div>
+                      )}
+                    </div>
+
+                    {Object.entries(callExtraction).filter(
+                      ([k, v]) =>
+                        v !== null &&
+                        v !== "" &&
+                        !["missing_information", "requires_human"].includes(k) &&
+                        !(Array.isArray(v) && v.length === 0)
+                    ).length > 0 && (
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        {Object.entries(callExtraction)
+                          .filter(
+                            ([k, v]) =>
+                              v !== null &&
+                              v !== "" &&
+                              !["missing_information", "requires_human"].includes(k) &&
+                              !(Array.isArray(v) && v.length === 0)
+                          )
+                          .map(([k, v]) => (
+                            <div key={k} className="rounded border border-blue-100 bg-blue-50/50 px-2 py-1">
+                              <span className="uppercase text-[var(--muted-foreground)]">
+                                {k.replace(/_/g, " ")}:{" "}
+                              </span>
+                              <span className="font-semibold text-[var(--foreground)]">
+                                {typeof v === "boolean" ? (v ? "Yes" : "No") : String(v)}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isRecording ? (
+                        <Button
+                          type="button"
+                          onClick={startMic}
+                          disabled={isSendingTurn}
+                          className="bg-blue-600 text-white hover:bg-blue-700"
+                        >
+                          {isSendingTurn ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Processing...
+                            </>
+                          ) : (
+                            <>
+                              <Mic className="h-4 w-4" />
+                              Speak
+                            </>
+                          )}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          onClick={stopMic}
+                          className="bg-red-600 text-white hover:bg-red-700"
+                        >
+                          <Square className="h-4 w-4" />
+                          Stop &amp; Send
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const last = [...callMessages].reverse().find((m) => m.role === "assistant");
+                          if (last) speakAloud(last.text);
+                        }}
+                      >
+                        <Volume2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleEndCall}
+                        className="ml-auto border-red-300 text-red-700 hover:bg-red-50"
+                      >
+                        <PhoneOff className="h-4 w-4" />
+                        End Call
+                      </Button>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Input
+                        value={typedReply}
+                        onChange={(e) => setTypedReply(e.target.value)}
+                        placeholder="Or type reply (e.g. Morning 7am, satisfaction 5)..."
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && typedReply.trim()) {
+                            e.preventDefault();
+                            const t = typedReply;
+                            setTypedReply("");
+                            void sendPublicTurn(null, t);
+                          }
+                        }}
+                        disabled={isSendingTurn || isRecording}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          if (!typedReply.trim()) return;
+                          const t = typedReply;
+                          setTypedReply("");
+                          void sendPublicTurn(null, t);
+                        }}
+                        disabled={isSendingTurn || isRecording || !typedReply.trim()}
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {callState === "ended" && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
+                    Call completed &amp; recorded! Staff can now audit the recording and filled form in{" "}
+                    <Link href="/login" className="font-semibold underline">
+                      Staff Sign In
+                    </Link>
+                    .
+                  </div>
+                )}
+
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => {
                     setSubmittedRef(null);
+                    setCallState("idle");
+                    setCallMessages([]);
+                    setCallExtraction({});
                     setName("");
                     setPhone("");
                     setAge("");

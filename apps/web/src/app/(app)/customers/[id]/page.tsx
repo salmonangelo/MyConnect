@@ -23,7 +23,7 @@ export default function CustomerDetailPage() {
   });
 
   if (isLoading) {
-    return <div className="theme-card h-64 animate-pulse rounded-2xl border" />;
+    return <div className="theme-card h-64 animate-pulse rounded-3xl border" />;
   }
 
   if (error || !data) {
@@ -113,7 +113,7 @@ export default function CustomerDetailPage() {
           <CardHeader>
             <CardTitle>Interaction Timeline</CardTitle>
             <CardDescription>
-              Calls, mandatory dispositions, follow-ups, and lead status history
+              Calls, mandatory call outcomes, follow-ups, and lead status history
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

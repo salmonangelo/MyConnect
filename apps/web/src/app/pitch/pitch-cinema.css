@@ -1,0 +1,166 @@
+/* Light Editorial 3D Impress.js & Motion-Graphics Keyframes for /pitch */
+
+body.impress-enabled {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  overflow: hidden !important;
+}
+
+#impress .step {
+  width: 1140px;
+  height: 620px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  opacity: 0.08;
+  filter: blur(2px);
+  pointer-events: none;
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#impress .step.active {
+  opacity: 1;
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+.pitch-reduced-motion *,
+.pitch-reduced-motion #impress,
+.pitch-reduced-motion #impress * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.15s !important;
+}
+
+@keyframes pitchBlobFloat {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(1) rotate(0deg);
+    border-radius: 54% 46% 62% 38% / 44% 58% 42% 56%;
+  }
+  50% {
+    transform: translate(22px, -18px) scale(1.07) rotate(10deg);
+    border-radius: 42% 58% 48% 52% / 58% 39% 61% 42%;
+  }
+}
+
+@keyframes pitchOrbitSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pitchOrbitReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes pitchKenBurns {
+  0%,
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate3d(-1%, -1%, 0);
+  }
+}
+
+@keyframes pitchBeamDash {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes pitchWaveBar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pitchPulseRing {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+@keyframes pitchHorizontalFlow {
+  0% {
+    left: 4%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    left: 93%;
+    opacity: 0;
+  }
+}
+
+@keyframes pitchTrackRunner {
+  0% {
+    left: 4%;
+  }
+  100% {
+    left: 93%;
+  }
+}
+
+.anim-blob {
+  animation: pitchBlobFloat 11s ease-in-out infinite;
+}
+.anim-orbit {
+  animation: pitchOrbitSlow 28s linear infinite;
+}
+.anim-orbit-rev {
+  animation: pitchOrbitReverse 22s linear infinite;
+}
+.anim-kenburns {
+  animation: pitchKenBurns 14s ease-in-out infinite;
+}
+.anim-beam {
+  animation: pitchBeamDash 1.4s linear infinite;
+}
+.anim-flow-bead {
+  animation: pitchHorizontalFlow 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.anim-pulse-ring {
+  animation: pitchPulseRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.anim-track-runner {
+  animation: pitchTrackRunner 5.5s ease-in-out infinite alternate;
+}
+
+.pitch-map .leaflet-container {
+  background: #eef4fa !important;
+  font-family: inherit !important;
+}
+.pitch-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: #475569 !important;
+  font-size: 9px !important;
+}

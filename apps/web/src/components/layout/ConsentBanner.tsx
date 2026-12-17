@@ -1,21 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "slam_connect_privacy_ack_v1";
 
 export function ConsentBanner() {
+  const pathname = usePathname();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (pathname?.startsWith("/pitch")) return;
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (!saved) setVisible(true);
     } catch {
       // Ignore storage access errors in restricted browsers
     }
-  }, []);
+  }, [pathname]);
+
+  if (pathname?.startsWith("/pitch") || !visible) return null;
 
   const handleChoice = (choice: "accepted" | "essential") => {
     try {
@@ -25,8 +30,6 @@ export function ConsentBanner() {
     }
     setVisible(false);
   };
-
-  if (!visible) return null;
 
   return (
     <aside

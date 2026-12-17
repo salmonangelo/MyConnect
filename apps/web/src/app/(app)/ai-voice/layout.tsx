@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "AI Voice Agent",
-  description: "Run browser AI voice conversations and Tone outbound AI phone calls with Sarvam and Groq.",
+  title: "Exotel + Gemini Live AI Voice",
+  description: "Place and monitor live Exotel + Gemini Live Tamil/English AI calls and edit the Studio Knowledge Base.",
 };
 
 export default function AIVoiceLayout({ children }: { children: React.ReactNode }) {

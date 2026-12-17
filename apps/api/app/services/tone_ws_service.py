@@ -25,6 +25,7 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.core.phone import normalize_e164
+from app.core.storage import get_recording_storage
 from app.integrations.ai import (
     AIAuthenticationError,
     AIConfigurationError,
@@ -67,8 +68,9 @@ from app.integrations.tone.protocol import (
     validate_tone_media_format,
 )
 from app.models.ai import AIAgentConfig, AICallSession, AIMessage
-from app.models.base import utc_now
-from app.models.crm import Lead, LeadActivity
+from app.models.base import new_uuid, utc_now
+from app.models.crm import Customer, Lead, LeadActivity
+from app.models.telephony import Call, CallRecording
 from app.schemas.ai_conversation import (
     AIChannel,
     AISendMessageRequest,
@@ -140,6 +142,8 @@ class ToneStreamSessionState:
     stopped_at: datetime | None = None
     close_reason: str | None = None
     ai_session_id: str | None = None
+    recorded_inbound_chunks: list[bytes] = field(default_factory=list)
+    recorded_inbound_bytes: int = 0
 
     def apply_event(self, event: ToneInboundEvent) -> bytes | None:
         """Update connection state from a parsed Tone event and return decoded audio bytes."""
@@ -720,6 +724,9 @@ class ToneCallOrchestrator:
     async def feed_audio_chunk(self, raw_chunk: bytes) -> None:
         if self._stop_event.is_set():
             return
+        if raw_chunk and self.state.recorded_inbound_bytes < 5 * 1024 * 1024:
+            self.state.recorded_inbound_chunks.append(raw_chunk)
+            self.state.recorded_inbound_bytes += len(raw_chunk)
         vad_result = self.vad.feed_chunk(raw_chunk)
         if vad_result.barge_in_detected and self.is_playback_active():
             await self.handle_barge_in()
@@ -957,6 +964,53 @@ async def _finalize_tone_ws_session(
                 )
             )
         ).scalar_one_or_none()
+        if row is not None and state.recorded_inbound_chunks and row.call_id:
+            try:
+                call = (
+                    await db.execute(select(Call).where(Call.id == row.call_id))
+                ).scalar_one_or_none()
+                if call:
+                    raw_audio = b"".join(state.recorded_inbound_chunks)
+                    fmt_enc = (
+                        state.media_format.encoding if state.media_format else "audio/x-mulaw"
+                    )
+                    fmt_rate = state.media_format.sampleRate if state.media_format else 8000
+                    wav_bytes = tone_audio_to_wav_bytes(
+                        raw_audio, encoding=fmt_enc, sample_rate=fmt_rate
+                    )
+                    storage = get_recording_storage()
+                    obj_key = f"orgs/{call.organization_id}/calls/{call.id}/recording.wav"
+                    storage.put_bytes(obj_key, wav_bytes, "audio/wav")
+                    existing_rec = (
+                        await db.execute(
+                            select(CallRecording).where(CallRecording.call_id == call.id)
+                        )
+                    ).scalar_one_or_none()
+                    if not existing_rec:
+                        db.add(
+                            CallRecording(
+                                id=new_uuid(),
+                                organization_id=call.organization_id,
+                                branch_id=call.branch_id,
+                                call_id=call.id,
+                                storage_backend=storage.backend_name(),
+                                object_key=obj_key,
+                                mime_type="audio/wav",
+                                duration_seconds=max(1, len(wav_bytes) // 16000),
+                                file_size_bytes=len(wav_bytes),
+                                availability_status="available",
+                            )
+                        )
+                    call.status = "completed" if target_status == "completed" else "failed"
+                    call.ended_at = utc_now()
+                    await db.commit()
+            except Exception as exc:
+                logger.warning(
+                    "ws_recording_persist_failed",
+                    session_id=resolved.session_id,
+                    error=str(exc),
+                )
+
         if row is not None and row.status == "active":
             row.status = target_status
             row.ended_at = utc_now()

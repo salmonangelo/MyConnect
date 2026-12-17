@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Routing & Queue",
+  title: "Lead Assignment",
   description: "Monitor geo-routed leads, caller workload caps, and queued trial enquiries.",
 };
 

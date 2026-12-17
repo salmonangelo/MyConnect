@@ -208,3 +208,18 @@ class ToneOutboundCallResponse(BaseModel):
     tone_status: str
     number_id: str
     idempotent_replay: bool = False
+
+
+class ExotelOutboundCallRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lead_id: str = Field(min_length=1, max_length=64)
+    language: str | None = Field(default=None, min_length=2, max_length=16)
+
+
+class ExotelOutboundCallResponse(BaseModel):
+    session: AISessionDetailResponse
+    exotel_call_sid: str
+    exotel_status: str
+    caller_id: str
+    to_number: str

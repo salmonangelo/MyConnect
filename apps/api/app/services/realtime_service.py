@@ -13,7 +13,7 @@ from app.core.permissions import (
     ROLE_SUPER_ADMIN,
     ROLE_TEAM_LEADER,
 )
-from app.core.redis import get_async_pubsub_redis, get_async_redis, get_sync_redis
+from app.core.redis import get_async_pubsub_redis, get_async_redis, get_sync_redis, is_redis_enabled
 from app.models.base import new_uuid, utc_now
 
 logger = get_logger(__name__)
@@ -21,12 +21,13 @@ _IN_MEMORY_WS_TICKETS: dict[str, tuple[str, float]] = {}
 
 
 async def store_ws_ticket(ticket: str, payload: str, ttl_seconds: int = 30) -> None:
-    try:
-        redis = get_async_redis()
-        await redis.setex(f"ws_ticket:{ticket}", ttl_seconds, payload)
-        return
-    except Exception:
-        pass
+    if is_redis_enabled():
+        try:
+            redis = get_async_redis()
+            await redis.setex(f"ws_ticket:{ticket}", ttl_seconds, payload)
+            return
+        except Exception:
+            pass
     import time
 
     now = time.monotonic()
@@ -37,13 +38,14 @@ async def store_ws_ticket(ticket: str, payload: str, ttl_seconds: int = 30) -> N
 
 
 async def consume_ws_ticket(ticket: str) -> str | None:
-    try:
-        redis = get_async_redis()
-        raw = await redis.getdel(f"ws_ticket:{ticket}")
-        if raw:
-            return raw
-    except Exception:
-        pass
+    if is_redis_enabled():
+        try:
+            redis = get_async_redis()
+            raw = await redis.getdel(f"ws_ticket:{ticket}")
+            if raw:
+                return raw
+        except Exception:
+            pass
     import time
 
     item = _IN_MEMORY_WS_TICKETS.pop(ticket, None)
@@ -129,12 +131,13 @@ async def publish_event(
         team_id=team_id,
         user_id=user_id,
     )
-    try:
-        redis = get_async_redis()
-        for ch in channels:
-            await redis.publish(ch, envelope)
-    except Exception as exc:
-        logger.warning("redis_publish_failed", event_type=event_type, error=str(exc))
+    if is_redis_enabled():
+        try:
+            redis = get_async_redis()
+            for ch in channels:
+                await redis.publish(ch, envelope)
+        except Exception as exc:
+            logger.warning("redis_publish_failed", event_type=event_type, error=str(exc))
 
     # Also deliver immediately to local in-process WS manager (useful in single-process & unit tests)
     await ws_manager.dispatch_local(channels, envelope)
@@ -165,13 +168,14 @@ def publish_event_sync(
         team_id=team_id,
         user_id=user_id,
     )
-    try:
-        redis = get_sync_redis()
-        for ch in channels:
-            redis.publish(ch, envelope)
-        redis.close()
-    except Exception as exc:
-        logger.warning("redis_sync_publish_failed", event_type=event_type, error=str(exc))
+    if is_redis_enabled():
+        try:
+            redis = get_sync_redis()
+            for ch in channels:
+                redis.publish(ch, envelope)
+            redis.close()
+        except Exception as exc:
+            logger.warning("redis_sync_publish_failed", event_type=event_type, error=str(exc))
 
 
 @dataclass(eq=False)
@@ -229,6 +233,9 @@ class ScopedWebSocketManager:
                 await conn.queue.put(envelope)
 
     async def start_redis_fanout(self) -> None:
+        if not is_redis_enabled():
+            logger.info("ws_pubsub_using_in_memory_only")
+            return
         if self._pubsub_task is not None and not self._pubsub_task.done():
             return
         self._pubsub_task = asyncio.create_task(self._run_pubsub_loop())

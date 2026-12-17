@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Telephony Settings",
+  title: "Phone Lines",
   description: "Configure telephony provider credentials, virtual numbers, and health checks.",
 };
 
