@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SLAM Connect — Business Model</title>
+<meta name="claude:search" content="One-screen animated investor pitch for SLAM Connect, a B2B SaaS lead allocation and telecalling platform for multi-branch fitness studios. Orbiting revenue streams, pricing plans, animated unit economics donut, TAM SAM SOM highlighted in sequence, growing three-year revenue bars and a competitor capability comparison. Light royal-blue dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--b:#1955E8;--b2:#2868F0;--lb:#EEF5FF;--bg:#F7F9FC;--t:#111827;--t2:#4B5563;--bd:#E1E7EF;--sh:0 8px 24px rgba(37,99,235,.10);--g:#12A150;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--t)}
+#stage{width:1440px;height:900px;position:absolute;left:50%;top:50%;transform-origin:center;display:grid;grid-template-rows:50px 1fr 215px;gap:10px;padding:12px 16px}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.5;pointer-events:none;animation:fl 12s ease-in-out infinite alternate}
+@keyframes fl{to{transform:translate(60px,40px) scale(1.2)}}
+.card{background:#fff;border:1px solid var(--bd);border-radius:18px;box-shadow:var(--sh);padding:12px 14px;position:relative;overflow:hidden;z-index:1}
+h3{font-size:18px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.pill{font-size:12px;font-weight:700;color:#1237b8;background:var(--lb);border:1px solid #cfe0ff;border-radius:99px;padding:3px 11px;white-space:nowrap}
+header{display:flex;align-items:center;gap:12px;z-index:1}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--b2),#1237d8);display:grid;place-items:center;color:#fff;font-weight:800;font-size:22px;box-shadow:0 6px 14px rgba(25,85,232,.3);animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px) rotate(-4deg)}}
+header h1{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.tag{font-size:13px;font-weight:700;color:var(--t2)}
+.vp{margin-left:auto;font-size:16px;font-weight:800;color:var(--t2)}.vp b{color:var(--b)}
+/* flow */
+.flow{display:flex;align-items:center;justify-content:space-between;padding:8px 30px;background:linear-gradient(180deg,#fff,var(--lb))}
+.fl{position:absolute;left:90px;right:90px;top:36px;height:4px;background:repeating-linear-gradient(90deg,#c9dbfa 0 8px,transparent 8px 14px)}
+.fl i{position:absolute;top:-4px;left:0;width:12px;height:12px;border-radius:50%;background:var(--b);box-shadow:0 0 0 6px rgba(25,85,232,.18);animation:run 7s linear infinite}
+.fl i:nth-child(2){animation-delay:-2.3s;opacity:.6}.fl i:nth-child(3){animation-delay:-4.6s;opacity:.35}
+@keyframes run{to{left:calc(100% - 12px)}}
+.n{position:relative;z-index:2;text-align:center;width:150px;font-size:16px;font-weight:800}
+.n span{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 4px;border-radius:18px;background:#fff;border:1px solid var(--bd);font-size:28px;transition:.35s;position:relative}
+.n.on span{background:var(--b);border-color:var(--b);transform:translateY(-4px) scale(1.14);box-shadow:0 12px 22px rgba(25,85,232,.38)}
+.n.on span::after{content:"";position:absolute;inset:-4px;border-radius:22px;border:2px solid var(--b);animation:ping 1s ease-out}
+@keyframes ping{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.45)}}
+.n.on{color:var(--b)}
+main{display:grid;grid-template-columns:1fr 440px;gap:10px;min-height:0}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0}
+/* orbit */
+.orb{position:relative;width:312px;height:312px;margin:6px auto 0}
+.ring0{position:absolute;inset:48px;border:2px dashed #bcd2fa;border-radius:50%}
+.spin{position:absolute;inset:0;animation:spin 48s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.nd{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a)) translateY(-108px) rotate(calc(-1*var(--a)))}
+.nd .in{position:absolute;left:-46px;top:-30px;width:92px;text-align:center;animation:spin 48s linear infinite reverse;font-size:14px;font-weight:800;line-height:1.15}
+.nd .in span{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 4px;border-radius:50%;background:#fff;border:1px solid var(--bd);font-size:28px;box-shadow:0 6px 14px rgba(37,99,235,.15)}
+.nd.p .in span{background:var(--b);width:68px;height:68px;margin-top:-5px;animation:pulse 2s infinite}
+.nd.p .in{color:var(--b)}
+.nd small{display:block;font-size:12px;color:var(--t2);font-weight:700}
+.hubc{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px;border-radius:50%;background:linear-gradient(135deg,var(--b2),#1237d8);color:#fff;display:grid;place-content:center;text-align:center;font-weight:800;font-size:17px;animation:pulse 2s infinite}
+.hubc span{font-size:26px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(25,85,232,.5)}100%{box-shadow:0 0 0 18px rgba(25,85,232,0)}}
+.chain{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:800;margin-top:12px}
+.chain em{font-style:normal;color:var(--b);animation:nudge 1.2s infinite}
+@keyframes nudge{50%{transform:translateX(5px)}}
+.flow,.orb,.chain{display:none}.rm{display:grid;gap:9px}.rl{font-size:15px;font-weight:800;color:var(--t2);text-align:center}.rt{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--bd);border-radius:16px;background:var(--bg);opacity:0;transform:translateY(10px);animation:rin .6s forwards}@keyframes rin{to{opacity:1;transform:none}}.rt i{font-style:normal;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#fff;border:1px solid var(--bd);font-size:24px;flex:none}.rt b{display:block;font-size:18px;font-weight:800;line-height:1.15}.rt span{font-size:14px;font-weight:700;color:var(--t2)}.rt.core{padding:18px 16px;background:linear-gradient(160deg,var(--b2),#1237d8);border:0;color:#fff;box-shadow:0 14px 26px rgba(25,85,232,.35)}.rt.core i{width:64px;height:64px;font-size:34px;border:0}.rt.core b{font-size:25px}.rt.core span{color:#dce8ff;font-size:15px}
+/* pricing */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:6px}
+.pl{border:1px solid var(--bd);border-radius:16px;padding:10px 14px;font-size:15px;font-weight:700;background:#fff;color:var(--t2)}
+.pl h4{font-size:16px;color:var(--t)}.pl .p{font-size:36px;font-weight:800;color:var(--t);letter-spacing:-.03em;line-height:1.15}.pl .p small{font-size:14px;font-weight:600;color:var(--t2)}
+.pl li{list-style:none;margin-top:5px}.pl li::before{content:"✓ ";color:var(--b);font-weight:800}
+.pl.hot{background:linear-gradient(160deg,var(--b2),#1237d8);color:#e3edff;border-color:var(--b);transform:translateY(-4px);box-shadow:0 16px 28px rgba(25,85,232,.38);animation:fv 3s ease-in-out infinite}
+@keyframes fv{50%{transform:translateY(-8px)}}
+.pl.hot h4,.pl.hot .p,.pl.hot .p small{color:#fff}.pl.hot li::before{color:#fff}
+.ob{font-size:14px;font-weight:700;color:var(--t2);margin-top:9px}.ob b{color:var(--b)}
+/* unit economics */
+.ue{display:grid;grid-template-columns:140px 1fr;gap:14px;align-items:center}
+.donut{position:relative;width:140px;height:140px}
+.donut svg{transform:rotate(-90deg)}
+.donut circle{fill:none;stroke-width:15;}
+.dc{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.dc b{font-size:26px;font-weight:800;color:var(--b);letter-spacing:-.03em;line-height:1.05}.dc span{font-size:14px;font-weight:700;color:var(--t2)}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.k{border-radius:14px;padding:9px 10px;background:var(--bg);border:1px solid var(--bd)}
+.k b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em}.k span{font-size:13px;font-weight:700;color:var(--t2)}
+.k.big{background:var(--lb);border-color:#bfd5fb}.k.big b{color:var(--b);font-size:28px}
+.k.gold{background:linear-gradient(160deg,var(--b2),#1237d8);border:0}.k.gold b,.k.gold span{color:#fff}.k.gold b{font-size:28px}
+.hr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}.hr .k{padding:6px 12px;text-align:center}.hr .k b{font-size:48px;line-height:1.05;letter-spacing:-.05em}.hr .k.gold b,.hr .k.big b{font-size:48px}.hr .k span{font-size:16px}.lg{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:2px;font-size:13px;font-weight:700;color:var(--t2)}
+.lg span{transition:.3s;padding:2px 6px;border-radius:8px}.lg span.on{background:var(--lb);color:var(--t)}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:5px}
+.col:first-child{display:none}.k b span{font-size:inherit!important;font-weight:inherit!important;color:inherit!important}.card:has(.hr){display:grid;grid-template-columns:250px 1fr;grid-template-rows:auto auto 1fr;column-gap:16px}.card:has(.hr) h3{grid-column:1/-1}.ue{display:contents}.donut{grid-column:1;grid-row:2/4;width:250px;height:250px;align-self:center}.donut svg{width:100%;height:100%}.hr{grid-column:2;grid-row:2}.kp{grid-column:2;grid-row:3;align-content:start}.dc b{font-size:36px}.lg{gap:8px 10px;margin-top:6px}.lg span{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:12px;background:#fff;border:1.5px solid #cfe0ff;font-size:15px;font-weight:800;color:var(--t);box-shadow:0 4px 10px rgba(37,99,235,.10)}.lg i{width:18px;height:18px;border-radius:50%;margin:0}.lg b{color:var(--t);font-size:22px;letter-spacing:-.02em}
+/* market */
+.mk{display:grid;grid-template-columns:210px 1fr;gap:12px;align-items:center}
+.ring{position:relative;width:210px;height:210px}
+.ring div{position:absolute;left:50%;bottom:0;transform:translateX(-50%);border-radius:50%;display:grid;place-items:start center;font-size:17px;font-weight:800;padding-top:8px;opacity:1}
+.tam{width:210px;height:210px;background:#C9DBFB;color:#1237b8}
+.sam{width:144px;height:144px;background:#7FA6F6;color:#0b2a80}
+.som{width:80px;height:80px;background:var(--b);color:#fff;place-items:center!important;padding:0!important}
+.ring .act{opacity:1;box-shadow:0 0 0 6px rgba(25,85,232,.28);animation:gl 1.1s ease-in-out infinite}
+@keyframes gl{50%{box-shadow:0 0 0 12px rgba(25,85,232,.1)}}
+.mrs{display:grid;gap:6px}
+.mr{border:1px solid var(--bd);border-radius:12px;padding:5px 10px;line-height:1.15}
+.mr b{display:block;font-size:23px;font-weight:800;letter-spacing:-.02em}.mr span{font-size:15px;font-weight:700;color:var(--t2)}
+.mr.act{opacity:1;background:var(--lb);border-color:var(--b);transform:translateX(-6px) scale(1.04)}.mr.act b{color:var(--b)}
+/* chart */
+.chart{flex:1;display:flex;align-items:flex-end;gap:16px;padding:0 6px;min-height:0}
+.bc{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:14px;font-weight:700;color:var(--t2)}
+.bar{width:100%;max-width:96px;border-radius:12px 12px 4px 4px;background:var(--b);height:0;transition:height 1.6s cubic-bezier(.2,.8,.2,1);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.bar i{display:block;background:#9EBDFA;width:100%}
+.bar::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(255,255,255,.4),transparent);transform:translateY(-100%);animation:sw 3s 2.5s infinite}
+@keyframes sw{to{transform:translateY(100%)}}
+.bv{font-size:26px;font-weight:800;color:var(--t);letter-spacing:-.03em;margin-bottom:3px;opacity:0;transform:translateY(8px);transition:.6s 1.3s}
+.bv.s{opacity:1;transform:none}
+.bc div.y{color:var(--t);font-size:16px;font-weight:800;margin-top:5px}
+/* compete */
+.cp{display:flex;flex-direction:column}
+.cr{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;flex:1;min-height:0}
+.cc{border:1px solid var(--bd);border-radius:16px;padding:9px 14px;display:flex;flex-direction:column;justify-content:space-between;background:var(--bg)}
+.cc h4{font-size:22px;font-weight:800}.cc p{font-size:15px;font-weight:700;color:var(--t2)}
+.dots{display:flex;gap:7px}
+.dots u{text-decoration:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;border:1.5px dashed #cfd6e2;filter:grayscale(1);opacity:.35}
+.dots u.y{border:0;background:var(--lb);filter:none;opacity:1;animation:pop2 .5s backwards}
+@keyframes pop2{from{transform:scale(0)}}
+.sc{height:10px;border-radius:10px;background:#e3e9f3;overflow:hidden}.sc i{display:block;height:100%;width:0;background:var(--b);border-radius:7px;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.cc.us{background:linear-gradient(160deg,var(--b2),#1237d8);border:0;color:#fff;transform:scale(1.04);box-shadow:0 14px 26px rgba(25,85,232,.35);animation:glow 2.5s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 14px 40px rgba(25,85,232,.6)}}
+.cc.us p{color:#dce8ff}.cc.us .dots u.y{background:#fff}.cc.us .sc{background:rgba(255,255,255,.3)}.cc.us .sc i{background:#fff}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<div class="blob" style="width:380px;height:380px;background:#cfe0ff;left:-100px;top:200px"></div>
+<div class="blob" style="width:340px;height:340px;background:#dfeaff;right:-60px;top:60px;animation-delay:-5s"></div>
+
+<header>
+  <div class="logo">S</div>
+  <div><h1>SLAM Connect</h1><div class="tag">Every Lead. Every Branch. Every Opportunity.</div></div>
+  <p class="vp">Recover lost revenue for <b>multi-branch fitness chains</b></p>
+</header>
+
+<section class="card flow">
+  <div class="fl"><i></i><i></i><i></i></div>
+  <div class="n"><span>📱</span>Enquiry</div>
+  <div class="n"><span>📍</span>Smart routing</div>
+  <div class="n"><span>🧑‍💼</span>Consultant</div>
+  <div class="n"><span>📞</span>Calling</div>
+  <div class="n"><span>🔔</span>Follow-up</div>
+  <div class="n"><span>📅</span>Trial</div>
+  <div class="n"><span>🏋️</span>Member</div>
+</section>
+
+<main>
+  <div class="col">
+    <div class="card" style="flex:1">
+      <h3>Revenue model</h3><div class="rm"><div class="rl">🏢 Fitness chain pays us</div><div class="rt core" style="animation-delay:.2s"><i>💳</i><div><b>Monthly subscription</b><span>Main income, every studio, every month</span></div></div><div class="rl">➕ Plus extra income</div><div class="rt" style="animation-delay:.5s"><i>☎️</i><div><b>Calling usage</b><span>Cost + 15% margin</span></div></div><div class="rt" style="animation-delay:.7s"><i>🤖</i><div><b>AI add-on</b><span>₹1,499 / studio / month</span></div></div><div class="rt" style="animation-delay:.9s"><i>🚀</i><div><b>Onboarding</b><span>One-time fee</span></div></div><div class="rt" style="animation-delay:1.1s"><i>📊</i><div><b>Franchise analytics</b><span>Coming later</span></div></div></div>
+      <div class="orb">
+        <div class="ring0"></div>
+        <div class="spin">
+          <div class="nd p" style="--a:0deg"><div class="in"><span>💳</span>Subscription</div></div>
+          <div class="nd" style="--a:72deg"><div class="in"><span>☎️</span>Telephony<small>cost + 15%</small></div></div>
+          <div class="nd" style="--a:144deg"><div class="in"><span>🤖</span>AI add-on<small>₹1,499</small></div></div>
+          <div class="nd" style="--a:216deg"><div class="in"><span>🚀</span>Onboarding<small>one-time</small></div></div>
+          <div class="nd" style="--a:288deg"><div class="in"><span>📊</span>Analytics<small>future</small></div></div>
+        </div>
+        <div class="hubc"><span>⚡</span>SLAM</div>
+      </div>
+      <div class="chain">🏢 Chain <em>▶</em> ⚡ SLAM <em>▶</em> 💰 Monthly ₹</div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h3>Pricing <span class="pill">per studio / month · excl. GST</span></h3>
+      <div class="plans">
+        <div class="pl"><h4>Starter</h4><div class="p">₹1,999</div><ul><li>3 seats</li><li>1 branch</li><li>Lead inbox</li></ul></div>
+        <div class="pl hot"><h4>Growth ★</h4><div class="p">₹4,999</div><ul><li>10 seats</li><li>Geo-routing</li><li>SLA alerts</li></ul></div>
+        <div class="pl"><h4>Chain</h4><div class="p">₹9,999</div><ul><li>Unlimited seats</li><li>Branch analytics</li><li>API access</li></ul></div>
+      </div>
+      <div class="ob">One-time onboarding: Growth <b>₹9,999</b> · Chain <b>₹24,999</b></div>
+    </div>
+    <div class="card" style="flex:1">
+      <h3>Unit economics <span class="pill">Growth plan · per studio / month</span></h3>
+      <div class="hr"><div class="k gold"><b>₹<span data-c="4999">0</span></b><span>Revenue</span></div><div class="k big"><b>₹<span data-c="3049">0</span></b><span>Gross profit</span></div><div class="k big"><b><span data-c="5.1" data-d="1">0</span>x</b><span>LTV : CAC</span></div></div><div class="ue">
+        <div class="donut"><svg width="140" height="140" viewBox="0 0 100 100" id="dn"></svg>
+          <div class="dc"><b id="db">₹4,999</b><span id="ds">per studio / month</span></div></div>
+        <div class="kp">
+          
+          
+          
+          <div class="k"><b>₹20,000</b><span>CAC</span></div>
+          <div class="k"><b>6.6 mo</b><span>CAC payback</span></div>
+          <div class="k"><b>₹1.02 L</b><span>LTV · 3% churn</span></div><div class="lg" id="lg" style="grid-column:1/-1"></div>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card" style="flex:0 0 292px">
+      <h3>Market <span class="pill">estimates</span></h3>
+      <div class="mk">
+        <div class="ring"><div class="tam" id="m2">TAM</div><div class="sam" id="m1">SAM</div><div class="som" id="m0">SOM</div></div>
+        <div class="mrs">
+          <div class="mr" id="r0" style="border-left:6px solid #1955E8"><b>250–400</b><span>studios in 18 months</span></div>
+          <div class="mr" id="r1" style="border-left:6px solid #7FA6F6"><b>1,500–2,500</b><span>fitness chains</span></div>
+          <div class="mr" id="r2" style="border-left:6px solid #C9DBFB"><b>All India</b><span>multi-branch services</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="flex:1;display:flex;flex-direction:column">
+      <h3>3-year revenue <span class="pill">projection</span></h3>
+      <div class="chart" id="ch"></div>
+    </div>
+  </div>
+</main>
+
+<footer class="card cp">
+  <h3>Why we win <span class="pill" style="font-size:17px">🎯 Routing &nbsp; 📞 Calling &nbsp; 👥 Accountability &nbsp; 📊 Analytics</span></h3>
+  <div class="cr" id="cr"></div>
+</footer>
+</div>
+
+<script>
+const st=document.getElementById('stage');
+function fit(){const s=Math.min(innerWidth/1440,innerHeight/900);st.style.transform=`translate(-50%,-50%) scale(${s})`}
+fit();addEventListener('resize',fit);
+
+const nodes=[...document.querySelectorAll('.n')];let i=0;
+setInterval(()=>{nodes.forEach((n,j)=>n.classList.toggle('on',j===i));i=(i+1)%nodes.length},1000);
+
+// donut: draws slice by slice, then highlights each in turn
+const segs=[['Gross profit',3049,'#1955E8'],['Telephony',1200,'#9EBDFA'],['AI & transcription',300,'#F5A524'],['Infrastructure',150,'#8B97AB'],['Support',300,'#12A150']];
+const C=2*Math.PI*38,dn=document.getElementById('dn'),lg=document.getElementById('lg');let off=0;
+segs.forEach(([n,v,c],k)=>{const l=v/4999*C,e=document.createElementNS('http://www.w3.org/2000/svg','circle');
+e.setAttribute('cx',50);e.setAttribute('cy',50);e.setAttribute('r',38);e.setAttribute('stroke',c);
+e.setAttribute('stroke-dasharray',`${l-1.2} ${C}`);e.setAttribute('stroke-dashoffset',C);e.dataset.o=-off;e.style.transitionDelay=k*.3+'s';dn.appendChild(e);off+=l;
+lg.insertAdjacentHTML('beforeend',`<span><i style="background:${c}"></i><b>${Math.round(v/4999*100)}%</b> ${n}</span>`)});
+setTimeout(()=>dn.querySelectorAll('circle').forEach(e=>e.setAttribute('stroke-dashoffset',e.dataset.o)),300);
+setTimeout(()=>dn.querySelectorAll('circle').forEach(e=>e.style.transitionDelay='0s'),2500);
+const db=document.getElementById('db'),ds=document.getElementById('ds'),ls=[...lg.children],cs2=[...dn.children];let d=-1;
+setTimeout(()=>{d=(d+1)%6;
+ cs2.forEach((e,k)=>{e.style.strokeWidth=d-1===k?19:15;e.style.opacity=d&&d-1!==k?.35:1});
+ ls.forEach((e,k)=>e.classList.toggle('on',d-1===k));
+ if(d){db.textContent='₹'+segs[d-1][1].toLocaleString('en-IN');ds.textContent=segs[d-1][0]+(d>1?' cost':'')}else{db.textContent='₹4,999';ds.textContent='per studio / month'}
+},3200);
+
+function count(e){const to=+e.dataset.c,dd=+(e.dataset.d||0),t0=performance.now();
+(function f(t){const p=Math.min((t-t0)/1500,1),v=to*(1-Math.pow(1-p,3));e.textContent=dd?v.toFixed(dd):Math.round(v).toLocaleString('en-IN');if(p<1)requestAnimationFrame(f)})(t0)}
+document.querySelectorAll('[data-c]').forEach(count);
+
+// market: SOM, then SAM, then TAM
+let m=0;function mk(){[0,1,2].forEach(k=>{document.getElementById('m'+k).classList.toggle('act',k===m);document.getElementById('r'+k).classList.toggle('act',k===m)});m=(m+1)%3}
+
+
+// revenue bars
+const yrs=[['Year 1','75 studios','₹48.5 L',40.5,8],['Year 2','400 studios','₹2.75 Cr',230,45],['Year 3','1,200 studios','₹8.70 Cr',720,150]];
+const ch=document.getElementById('ch'),H=140;
+yrs.forEach(([y,s,l,a,b])=>{const t=a+b,h=Math.max(t/870*H,16);
+ch.insertAdjacentHTML('beforeend',`<div class="bc"><div class="bv">${l}</div><div class="bar" data-h="${h}"><i style="height:${b/t*100}%"></i></div><div class="y">${y}</div><div>${s}</div></div>`)});
+function grow(){ch.querySelectorAll('.bar').forEach((b,n)=>{b.style.height='0px';b.previousElementSibling.classList.remove('s');
+setTimeout(()=>{b.style.height=b.dataset.h+'px';b.previousElementSibling.classList.add('s')},500+n*500)})}
+grow();setInterval(grow,10000);
+
+// competitors
+const cp=[['Zoho CRM','General CRM',[0,0,0,0]],['TeleCRM','Dialer CRM',[0,1,0,0]],['Exotel','Cloud telephony',[0,1,0,0]],['Gym software','Billing & classes',[0,0,0,0]],['SLAM Connect','All in one',[1,1,1,1]]];
+const ic=['🎯','📞','👥','📊'];
+document.getElementById('cr').innerHTML=cp.map(([n,t,v],k)=>`<div class="cc${k==4?' us':''}"><div><h4>${n}</h4><p>${t}</p></div><div class="dots">${v.map((x,j)=>`<u class="${x?'y':''}" style="animation-delay:${k*.25+j*.12+1}s">${ic[j]}</u>`).join('')}</div><div class="sc"><i data-w="${v.reduce((a,b)=>a+b)*25}"></i></div></div>`).join('');
+function fill(){document.querySelectorAll('.sc i').forEach((e,k)=>{e.style.width='0';setTimeout(()=>e.style.width=e.dataset.w+'%',800+k*250)})}
+fill();setInterval(fill,10000);
+</script>
+</body>
+</html>
