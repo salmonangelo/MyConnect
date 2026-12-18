@@ -25,7 +25,7 @@ services:
       - key: AI_AGENT_GLOBAL_ENABLED
         value: "true"
       - key: AI_PROVIDER
-        value: gemini
+        value: mock
       - key: FRONTEND_URL
         value: https://slam-connect-pitch.vercel.app
       - key: CORS_ORIGINS
