@@ -215,16 +215,11 @@ export default function PitchNewPage() {
         reducedMotion ? "pitch-reduced-motion" : ""
       }`}
     >
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="anim-blob absolute -left-32 -top-24 h-[520px] w-[520px] rounded-full bg-blue-400/15 blur-[130px]" />
-        <div className="anim-blob absolute right-[-8%] top-[24%] h-[460px] w-[460px] rounded-full bg-emerald-400/14 blur-[130px]" />
-        <div className="anim-blob absolute bottom-[-10%] left-[25%] h-[480px] w-[480px] rounded-full bg-sky-300/16 blur-[130px]" />
-        <div
-          className="absolute inset-0 opacity-45"
-          style={{
-            backgroundImage: "radial-gradient(rgba(37,99,235,0.16) 1px, transparent 1px)",
-            backgroundSize: "30px 30px",
-          }}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white">
+        <img
+          src="/pitch/images/innovex-bg.png"
+          alt=""
+          className="h-full w-full object-fill"
         />
       </div>
 
