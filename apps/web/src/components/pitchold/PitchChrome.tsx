@@ -46,6 +46,20 @@ export function PitchChrome({
   const current = PITCH_SCENES[activeIndex] ?? PITCH_SCENES[0];
   const progressPct = ((activeIndex + 1) / PITCH_SCENES.length) * 100;
 
+  if (isPresentationMode) {
+    return (
+      <button
+        type="button"
+        onClick={onTogglePresentationMode}
+        title="Exit presentation mode (Esc or F)"
+        className="fixed right-4 top-4 z-50 inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-700 opacity-0 shadow-sm backdrop-blur-md transition-opacity hover:opacity-100 focus:opacity-100"
+      >
+        <Minimize2 className="h-3.5 w-3.5 text-[#2563EB]" />
+        <span>Exit (Esc)</span>
+      </button>
+    );
+  }
+
   return (
     <>
       {/* Top Light Glass HUD */}

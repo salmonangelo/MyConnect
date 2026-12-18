@@ -154,6 +154,17 @@ export default function PitchPage() {
     return () => window.removeEventListener("wheel", onWheel);
   }, [activeIndex, goToScene]);
 
+  // Sync presentation state when user exits fullscreen via Esc
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsPresentationMode(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
   // Keyboard navigation + fullscreen
   const togglePresentationMode = useCallback(async () => {
     try {
@@ -245,14 +256,18 @@ export default function PitchPage() {
 
       {/* True impress.js 3D Spatial Camera Stage */}
       <div
-        id="impress"
-        data-transition-duration={reducedMotion ? "150" : "850"}
-        data-width="1420"
-        data-height="880"
-        data-max-scale="2"
-        data-min-scale="0.35"
-        data-perspective="1200"
+        className="h-full w-full transition-transform duration-500 ease-out"
+        style={{ transform: isPresentationMode ? "scale(1.12)" : "scale(1)" }}
       >
+        <div
+          id="impress"
+          data-transition-duration={reducedMotion ? "150" : "850"}
+          data-width="1420"
+          data-height="880"
+          data-max-scale="2"
+          data-min-scale="0.35"
+          data-perspective="1200"
+        >
         <SceneCustomer />
         <SceneProblem />
         <SceneIntroduction />
@@ -263,6 +278,7 @@ export default function PitchPage() {
         <SceneAccountability />
         <SceneBiggerOpportunity />
         <SceneClosing />
+        </div>
       </div>
     </div>
   );
