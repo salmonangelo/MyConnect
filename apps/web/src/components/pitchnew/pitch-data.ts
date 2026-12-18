@@ -95,7 +95,7 @@ export const PITCH_SCENES: PitchSceneMeta[] = [
 
 export const TEAM_ORCHESTRATORS = [
   {
-    name: "Sri",
+    name: "Srinithi",
     role: "Conversational AI Integration",
     focus: "AI voice flow, multilingual conversation & CRM extraction",
   },
