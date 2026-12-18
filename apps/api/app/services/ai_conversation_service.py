@@ -1021,6 +1021,7 @@ async def _start_ai_session(
     tone_number_id: str | None = None,
     tone_idempotency_key: str | None = None,
     auto_commit: bool = True,
+    bypass_cooldown: bool = False,
 ) -> tuple[AISessionDetailResponse, bytes | None, str | None, int | None]:
     if "ai:sessions_run" not in actor.permissions:
         raise ForbiddenError("Missing required permission: ai:sessions_run")
@@ -1057,6 +1058,7 @@ async def _start_ai_session(
             customer=customer,
             channel=channel,
             actor=actor,
+            bypass_cooldown=bypass_cooldown,
         )
     except AIGuardrailError:
         await db.commit()

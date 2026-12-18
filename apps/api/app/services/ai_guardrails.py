@@ -343,6 +343,7 @@ async def enforce_ai_call_eligibility(
     now_utc: datetime | None = None,
     audit_on_block: bool = True,
     exclude_session_id: str | None = None,
+    bypass_cooldown: bool = False,
 ) -> EligibilityResult:
     """Run tenant-scoped kill-switch, channel, DNC, consent, business-hours, and cap checks."""
     if channel not in VALID_AI_CHANNELS:
@@ -448,7 +449,7 @@ async def enforce_ai_call_eligibility(
             await db.execute(select(func.count(AICallSession.id)).where(*attempt_filters))
         ).scalar_one()
     )
-    if attempts >= cfg.max_attempts_per_lead:
+    if not bypass_cooldown and attempts >= cfg.max_attempts_per_lead:
         await _block(
             AIGuardrailError(
                 f"AI attempt limit ({cfg.max_attempts_per_lead}) reached for this lead",
@@ -457,7 +458,7 @@ async def enforce_ai_call_eligibility(
             )
         )
 
-    if cfg.cooldown_minutes > 0 and attempts > 0:
+    if not bypass_cooldown and cfg.cooldown_minutes > 0 and attempts > 0:
         last_created = (
             await db.execute(
                 select(AICallSession.created_at)

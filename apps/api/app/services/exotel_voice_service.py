@@ -155,6 +155,7 @@ async def initiate_exotel_outbound_call(
         AISessionCreateRequest(lead_id=payload.lead_id, language=payload.language),
         channel="exotel_voice",
         auto_commit=False,
+        bypass_cooldown=bypass_cooldown,
     )
     session = (
         await db.execute(select(AICallSession).where(AICallSession.id == detail.id))
